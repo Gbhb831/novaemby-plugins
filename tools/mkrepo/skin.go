@@ -21,7 +21,7 @@ const (
 	maxSkinCover    = 32 << 10
 )
 
-var skinAssetPath = regexp.MustCompile(`^assets/[a-z0-9][a-z0-9-]{0,48}\.(svg|png|webp|avif|woff2)$`)
+var skinAssetPath = regexp.MustCompile(`^assets/[a-z0-9][a-z0-9-]{0,48}\.(svg|png|jpg|jpeg|webp|avif|woff2)$`)
 
 func readSourceManifest(plugin, skin string) (*manifest, []byte, error) {
 	if skin == "" {
@@ -119,8 +119,8 @@ func checkSkinFiles(protocol int, body []byte, files map[string]uint64) (string,
 			return "", fmt.Errorf("缺少皮肤文件：%s", name)
 		}
 	}
-	if total > maxSkinBundle || len(files) > 10 {
-		return "", errors.New("皮肤包超过 8 MiB 或 10 个文件")
+	if total > maxSkinBundle || len(files) > 24 {
+		return "", errors.New("皮肤包超过 8 MiB 或 24 个文件")
 	}
 	return cover, nil
 }
