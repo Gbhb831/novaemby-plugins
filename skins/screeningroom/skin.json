@@ -1,0 +1,29 @@
+{
+  "id": "screeningroom",
+  "name": "幕间 · Screening Room",
+  "version": "1.0.0",
+  "protocol": 2,
+  "description": "固定左侧导航、宽幅焦点、横向续播和宽屏剧集详情的深色电影主题。",
+  "author": "NovaEmby",
+  "minServerVersion": "0.17.57",
+  "colorScheme": "dark",
+  "dark": {
+    "background": "#151719", "elevated": "#1C2023", "surface": "#24282B",
+    "mutedSurface": "#2A3034", "raisedSurface": "#383F43", "text": "#F5F0EA",
+    "secondary": "#D3C9BC", "muted": "#AFA69C", "line": "#3B4146",
+    "accent": "#E3B981", "onAccent": "#221B14", "glow": "#253C3B"
+  },
+  "layout": {
+    "navigation": "sidebar", "home": "spotlight", "libraries": "shelves", "detail": "cinema",
+    "typography": "editorial", "width": 1800, "rhythm": 4, "radius": 8
+  },
+  "design": {
+    "homeOrder": ["resume", "latest", "nextUp", "libraries", "stats"],
+    "navigation": ["home", "libraries", "search", "favorites"],
+    "carousel": 5, "focusSource": "recent", "heroLayout": "overlay", "heroAlign": "left",
+    "heroHeight": 590, "motion": "fade", "resumeMeta": true, "libraryTitle": true,
+    "cardsPerRow": { "resume": 6, "latest": 8, "libraries": 5 },
+    "cardRatios": { "resume": "wide", "latest": "poster", "libraries": "cinema" },
+    "assets": { "heroFallback": "harbor.webp", "preview": "preview.webp" }
+  }
+}
