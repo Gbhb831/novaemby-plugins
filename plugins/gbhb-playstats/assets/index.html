@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>播放统计</title>
+<link rel="stylesheet" href="/playstats/styles.css">
+</head>
+<body>
+<header class="head">
+  <div>
+    <h1>播放统计</h1>
+    <p class="sub" id="sub">加载中…</p>
+  </div>
+  <div class="controls">
+    <div class="seg" id="days" role="tablist" aria-label="时间范围">
+      <button data-days="1">今天</button>
+      <button data-days="7">7 天</button>
+      <button data-days="30" class="on">30 天</button>
+      <button data-days="90">90 天</button>
+      <button data-days="365">一年</button>
+      <button data-days="0">全部</button>
+    </div>
+    <button class="btn" id="refresh">刷新</button>
+    <a class="btn" id="export" href="/playstats/api/export?days=30" target="_blank" rel="noopener">导出 CSV</a>
+  </div>
+</header>
+
+<div id="err" class="err" hidden></div>
+
+<section class="stats" id="stats"></section>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="daily" class="on">每日趋势</button>
+  <button data-tab="users">用户</button>
+  <button data-tab="devices">设备</button>
+  <button data-tab="items">内容</button>
+  <button data-tab="heatmap">时段</button>
+  <button data-tab="sessions">明细</button>
+</nav>
+
+<section class="card" id="panel"></section>
+
+<footer class="foot">
+  <span id="foot"></span>
+  <button class="btn danger" id="clear">清空统计</button>
+</footer>
+
+<script src="/playstats/app.js"></script>
+</body>
+</html>

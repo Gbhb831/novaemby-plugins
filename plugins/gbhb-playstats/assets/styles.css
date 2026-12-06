@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f5; --card: #ffffff; --text: #18181b; --muted: #71717a; --border: #e4e4e7;
+  --accent: #2563eb; --accent-soft: #dbeafe; --danger: #dc2626; --bar: #93c5fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #18181b; --card: #232326; --text: #f4f4f5; --muted: #a1a1aa; --border: #333338;
+    --accent: #60a5fa; --accent-soft: #1e3a5f; --danger: #f87171; --bar: #3b82f6; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+h1 { font-size: 20px; margin: 0; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 12px; font: inherit; cursor: pointer; }
+.seg button.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px;
+  padding: 7px 12px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+.btn.danger { color: var(--danger); }
+.err { background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid var(--danger);
+  color: var(--danger); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+.stat .k { color: var(--muted); font-size: 12px; }
+.stat .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.stat .n { color: var(--muted); font-size: 12px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tabs button { border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; overflow-x: auto; }
+.card h2 { font-size: 15px; margin: 0 0 10px; }
+.note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.title { white-space: normal; min-width: 180px; }
+tr:last-child td { border-bottom: 0; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 160px; padding-top: 8px; }
+.bars .b { flex: 1; min-width: 3px; background: var(--bar); border-radius: 3px 3px 0 0; position: relative; }
+.bars .b:hover { background: var(--accent); }
+.bars .b span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  background: var(--text); color: var(--bg); font-size: 11px; padding: 2px 6px; border-radius: 6px;
+  white-space: nowrap; display: none; margin-bottom: 4px; z-index: 2; }
+.bars .b:hover span { display: block; }
+.axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 6px; }
+.hm { border-collapse: separate; border-spacing: 2px; }
+.hm td { width: 26px; height: 22px; padding: 0; border: 0; border-radius: 4px; text-align: center; font-size: 10px; color: var(--muted); }
+.hm th { border: 0; padding: 2px 4px; font-size: 11px; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-top: 14px; color: var(--muted); font-size: 12px; }
+@media (max-width: 600px) { body { padding: 12px; } .stat .v { font-size: 19px; } th, td { padding: 7px 8px; } }
