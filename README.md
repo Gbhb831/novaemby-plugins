@@ -1,51 +1,40 @@
-# NovaEmby 插件
+# novaemby-plugins
 
-NovaEmby 的**官方插件仓库**，同时也是**写插件的模板**：插件源码、Go 开发包、打包与发布工具、教程都在这里。
+NovaEmby 自建插件仓库（按官方模板 [Mzxya/novaemby-plugins](https://github.com/Mzxya/novaemby-plugins) 的结构搭建）。
 
-## 安装插件（NovaEmby 管理员）
-
-官方仓库已经内置在 NovaEmby 里，插件商店里直接安装即可。仓库地址：
+仓库地址（添加到 NovaEmby 的插件仓库里）：
 
 ```
-https://raw.githubusercontent.com/Mzxya/novaemby-plugins/main/index.json
+https://raw.githubusercontent.com/Gbhb831/novaemby-plugins/main/index.json
 ```
 
-`index.json` 是插件清单，`index.json.sig` 是官方签名，由 GitHub Actions 自动维护，不要手改。
+> 本仓库没有官方签名，安装时需要勾选「我了解风险」。
 
-## 写插件（插件作者）
+## 插件
 
-不需要改 NovaEmby 的代码，也不需要在电脑上装 Go（GitHub Actions 负责编译和发布）。
+| ID | 名称 | 说明 |
+|---|---|---|
+| `gbhb-playstats` | 播放统计看板 | 合并播放事件为会话记录，统计实际观看时长、看完率，按用户 / 设备 / 内容 / 日期 / 时段出看板，支持 CSV 导出 |
 
-- **自己发布**：点右上角 **Use this template** 建自己的插件仓库，删掉 `index.json`、`index.json.sig` 和示例插件，写好插件推送即可；在 NovaEmby 里添加你仓库的 `index.json` 地址就能安装。
-- **投稿官方**：Fork 本仓库，在 `plugins/<插件ID>/` 下写插件，提 Pull Request，审核通过后成为官方插件。
+## 开发
 
-完整步骤见 **[插件开发教程](docs/插件开发教程.md)**。需要 NovaEmby 增加新能力（插件现在做不到的事），请提 Issue。
+结构与官方模板一致：
 
-**[Skill](Skill/SKILL.md)** 提供从选用能力、编写 manifest 到本地验包的开发流程。网页皮肤的制作、预览和发布见 **[皮肤开发教程](docs/皮肤开发教程.md)**。
+- `sdk/`、`tools/mkrepo/`、`.github/workflows/release.yml` 来自官方仓库，不要随意改动；官方更新时覆盖同步。
+- `plugins/<插件ID>/` 是插件源码，目录名必须等于 manifest 的 `id`。
+- 推送 main 后 Actions 自动检查、测试、编译 `linux/amd64` + `linux/arm64`、打包、建 Release 并更新 `index.json`。
 
-使用 Skill 时下载或克隆完整仓库，将 `Skill/` 作为入口加载。保留仓库目录结构可直接读取教程、SDK 和示例。
+本地有 Go 时：
 
-## 目录
+```bash
+go test ./...
+go run ./tools/mkrepo check -plugin plugins/gbhb-playstats
+go run ./tools/mkrepo build -plugin plugins/gbhb-playstats -out dist
+```
 
-|路径|内容|
-|--|--|
-|`plugins/<插件ID>/`|一个插件：`manifest.json`、`main.go`，可选 `assets/`、`CHANGELOG/<版本>.md`。目录名必须等于插件 ID|
-|`plugins/hello/`|示例插件，演示全部能力（含自己的网页 `page`），写新插件时复制它|
-|`sdk/`|Go 开发包（`github.com/Mzxya/novaemby-plugins/sdk`）|
-|`tools/mkrepo/`|打包、维护 index.json、签名的工具|
-|`.github/workflows/release.yml`|检查、测试、发布（推送到 main 时运行；Pull Request 只检查不发布）|
-|`docs/插件开发教程.md`|完整教程|
-|`Skill/`|插件与皮肤开发 Skill|
-|`skins/atelier/`|协议 2 示例「Atelier · 映室」。[协议 1 版本](https://github.com/Mzxya/novaemby-plugins/tree/skin-atelier-v1.0.0/skins/atelier)|
-|`skins/nightline/`|协议 2 示例「Nightline · 冬夜放映」|
-|`skins/screeningroom/`|协议 2 内置皮肤「幕间 · Screening Room」|
+发布新版本：改代码 → 把 `manifest.json` 的 `version` 加一 → 推送。
 
-修改插件后**把 manifest 的 version 加一**再推送；版本号没变时不会重新发布。
+调试：把 `dist/<id>-<版本>.zip` 上传到 NovaEmby（`POST /api/v1/admin/plugin/upload?confirmUnsigned=true`），
+或在本仓库 Release 页面下载后上传。
 
-## 激活
-
-NovaEmby 16g 起，插件功能需要激活；未激活时插件不运行、不能安装或更新，激活后自动启动，已有的安装和数据都会保留。
-
-## 安全
-
-插件是在 NovaEmby 容器里运行的程序，能联网、能读容器里的文件，**不是沙箱**。只安装信任的插件。官方仓库的插件经过审核并签名；其他仓库的插件安装时 NovaEmby 会要求确认风险。
+插件开发说明见 `docs/插件开发教程.md`。
