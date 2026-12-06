@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.1.1",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-playstats-v0.1.1/gbhb-playstats-0.1.1.zip",
+          "sha256": "3df0c3ff6cf25953ff90d610ae4f0a047038b6e7e980ddc6448a302cec1e4bda",
+          "size": 3303864,
+          "changelog": "# 0.1.1\n\n- 新增事件流程测试（开始 / 进度 / 暂停 / 停止、类型过滤、最短时长、未订阅事件），不改变运行时行为。",
+          "releasedAt": 1796565600
+        },
+        {
           "version": "0.1.0",
           "protocol": 1,
           "minServerVersion": "0.17.7",
