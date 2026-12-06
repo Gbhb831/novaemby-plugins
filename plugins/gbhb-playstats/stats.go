@@ -275,7 +275,9 @@ func byDay(ss []*Session, days int, loc *time.Location, now time.Time) []DayStat
 }
 
 // StartedAtTime 把开始时间转成宿主时区。
-func (s *Session) StartedAtTime(loc *time.Location) time.Time { return time.Unix(s.StartedAt, 0).In(loc) }
+func (s *Session) StartedAtTime(loc *time.Location) time.Time {
+	return time.Unix(s.StartedAt, 0).In(loc)
+}
 
 func heatmap(ss []*Session, loc *time.Location) Heatmap {
 	hm := Heatmap{Weekdays: []string{"周一", "周二", "周三", "周四", "周五", "周六", "周日"}}
