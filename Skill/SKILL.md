@@ -13,6 +13,8 @@ description: 为 NovaEmby 开发、检查或发布功能插件与网页皮肤。
 2. 明确每条路由的 `auth`。插件请求使用宿主提供的 `Request.User`，管理页面的写请求使用宿主的 CSRF。根据教程核对订阅清单和可选事件字段。插件依赖新版字段时，用对应的最低宿主版本验证。日志与示例使用合成数据。长期数据写 `Host.DataDir()`，检查重启和升级能恢复。
 3. 运行 `go test ./...`、`go run ./tools/mkrepo check -plugin plugins/<id>` 和 `go run ./tools/mkrepo build -plugin plugins/<id>`。在对应版本的测试实例安装 ZIP，验证启停、配置和实际权限，再提升 manifest 版本并按仓库流程发布。
 
+插件或外部集成需要通过 HTTP 查条目、统计或通知入库时，读取[插件开发教程第 5.1 节](../docs/插件开发教程.md#51-调用宿主的-emby-接口)核对宿主 Emby 行为。按目标版本验证返回字段、分页和鉴权。面向用户的媒体库入口使用 `Views`，服务端 API Key 放在 `secret` 配置中。功能插件继续使用协议 1。
+
 ## 网页皮肤
 
 1. 按目标宿主版本选示例。协议 2 从 [Nightline · 冬夜放映](../skins/nightline/skin.json) 或 [Atelier · 映室](../skins/atelier/skin.json) 开始。旧版协议 1 用 [Atelier 1.0.0 清单](https://github.com/Mzxya/novaemby-plugins/blob/skin-atelier-v1.0.0/skins/atelier/skin.json)。用[皮肤开发教程](../docs/皮肤开发教程.md)核对字段、包格式和最低宿主版本。
