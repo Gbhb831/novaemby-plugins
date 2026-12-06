@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "name": "Gbhb831/novaemby-plugins 的插件",
+  "plugins": [
+    {
+      "id": "gbhb-playstats",
+      "name": "播放统计看板",
+      "description": "把播放事件合并成会话记录，统计实际观看时长、看完率，并按用户、设备、内容、日期和时段生成看板，支持 CSV 导出。只读：不修改媒体库、不读取宿主数据库，数据保存在插件自己的数据目录。",
+      "author": "Gbhb831",
+      "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-playstats-v0.1.0/gbhb-playstats-0.1.0.zip",
+          "sha256": "2e64a1e36e1d36cd116d4c8e3d4b723de42c1fd8bc80ba8fd4b75fbc0e4fee9c",
+          "size": 3303757,
+          "changelog": "# 0.1.0\n\n首个版本。\n\n- 订阅播放开始 / 暂停 / 进度 / 停止事件，把每次播放合并成一条会话记录。\n- 观看时长默认按进度前进的部分累计：拖动进度条和暂停都不计入；可改成按经过时间计算。\n- 统计接口（均为管理员）：概览、按用户、按设备、按内容、按自然日、7×24 时段热力图、播放明细、CSV 导出。\n- 插件网页「播放统计」：时间范围切换、五个维度的图表与表格、导出 CSV、清空统计。\n- 计划任务：清理过期播放记录（默认每天 04:40）、播放统计日报（默认不启用）。\n- 数据保存在插件数据目录的 `sessions.jsonl`，升级保留；不读取宿主数据库，不修改媒体库。",
+          "releasedAt": 1796565121
+        }
+      ]
+    }
+  ]
+}
