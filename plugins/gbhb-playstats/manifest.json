@@ -1,0 +1,109 @@
+{
+  "id": "gbhb-playstats",
+  "name": "播放统计看板",
+  "version": "0.1.0",
+  "protocol": 1,
+  "description": "把播放事件合并成会话记录，统计实际观看时长、看完率，并按用户、设备、内容、日期和时段生成看板，支持 CSV 导出。只读：不修改媒体库、不读取宿主数据库，数据保存在插件自己的数据目录。",
+  "author": "Gbhb831",
+  "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+  "minServerVersion": "0.17.7",
+  "entry": {
+    "linux/amd64": "bin/gbhb-playstats-linux-amd64",
+    "linux/arm64": "bin/gbhb-playstats-linux-arm64"
+  },
+  "events": [
+    "playback.started",
+    "playback.paused",
+    "playback.progress",
+    "playback.stopped"
+  ],
+  "routes": [
+    { "method": "GET", "path": "/playstats", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/app.js", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/styles.css", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/summary", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/users", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/devices", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/items", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/daily", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/heatmap", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/sessions", "auth": "admin" },
+    { "method": "GET", "path": "/playstats/api/export", "auth": "admin" },
+    { "method": "POST", "path": "/playstats/api/clear", "auth": "admin" }
+  ],
+  "page": {
+    "title": "播放统计",
+    "path": "/playstats",
+    "icon": "bar-chart-3"
+  },
+  "config": [
+    {
+      "key": "retentionDays",
+      "type": "int",
+      "label": "记录保留天数",
+      "description": "清理任务会删除早于该天数的播放记录；0 表示不按时间清理。",
+      "default": 365,
+      "min": 0,
+      "max": 3650
+    },
+    {
+      "key": "maxRecords",
+      "type": "int",
+      "label": "最多保留记录数",
+      "description": "超出后删除最早的记录，避免数据文件无限增长。",
+      "default": 50000,
+      "min": 1000,
+      "max": 500000
+    },
+    {
+      "key": "completionPercent",
+      "type": "int",
+      "label": "看完判定进度",
+      "description": "停止播放时进度达到该百分比就记为看完（宿主已标记看完时以宿主为准）。",
+      "default": 90,
+      "min": 50,
+      "max": 100
+    },
+    {
+      "key": "useProgress",
+      "type": "bool",
+      "label": "按进度计算观看时长",
+      "description": "开启：只累计进度前进的部分，拖动进度条和暂停都不计入时长。关闭：按开始到停止的实际经过时间（扣除暂停）计算。",
+      "default": true
+    },
+    {
+      "key": "minWatchSeconds",
+      "type": "int",
+      "label": "最短计入时长（秒）",
+      "description": "观看时长低于该值的会话不保存，避免误触播放刷出大量记录。",
+      "default": 30,
+      "min": 0,
+      "max": 86400
+    },
+    {
+      "key": "recordOther",
+      "type": "bool",
+      "label": "记录其他类型",
+      "description": "除电影和剧集外，也记录音乐视频、私人录像等其他视频类型的播放。",
+      "default": false
+    }
+  ],
+  "memoryLimitMb": 128,
+  "tasks": [
+    {
+      "key": "Cleanup",
+      "name": "清理过期播放记录",
+      "description": "按保留天数和最大记录数删除旧记录，并重写数据文件。",
+      "defaultEnabled": true,
+      "defaultTriggers": [{ "type": "daily", "time": "04:40" }]
+    },
+    {
+      "key": "Report",
+      "name": "播放统计日报",
+      "description": "把最近 24 小时的播放次数、用户数和累计观看时长写进控制台的活动日志。",
+      "defaultEnabled": false,
+      "defaultTriggers": [{ "type": "daily", "time": "09:10" }]
+    }
+  ]
+}
