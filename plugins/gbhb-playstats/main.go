@@ -281,7 +281,7 @@ func (a *app) onEvent(h *sdk.Host, ev sdk.Event) {
 			return
 		}
 		a.mu.Unlock()
-		if err := a.store.Append(s); err != nil {
+		if err := a.store.Append(s); err != nil && h != nil {
 			h.Error("保存播放记录失败", "error", err.Error())
 		}
 		return
@@ -322,8 +322,11 @@ func isCountedType(t string) bool {
 	return false
 }
 
-// enrich 用 host.item 补上剧名、季集号和媒体库（只读）。
+// enrich 用 host.item 补上剧名、季集号和媒体库（只读）。h 为 nil 时跳过（仅测试用）。
 func (a *app) enrich(h *sdk.Host, id, itemID string) {
+	if h == nil {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	it, err := h.Item(ctx, itemID)
