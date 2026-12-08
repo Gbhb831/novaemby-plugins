@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.2.0",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-epcheck-v0.2.0/gbhb-epcheck-0.2.0.zip",
+          "sha256": "f0cabe43441b0168d111f1bdf2f7997d6195eea7841c9b63ffb51514fa202711",
+          "size": 4999004,
+          "changelog": "# 0.2.0\n\n阶段 2：接外部数据源比对「应有集数」，用来发现整季缺失。\n\n- 新增配置：外部数据源（关闭 / TMDB / TVmaze）、TMDB API Key、TMDB 接口地址、外部数据缓存天数。\n- 逐部剧查外部数据源里已播出的集号，和库内实际集号比对：\n  - 外部有、库里整季没有 → 整季缺失。\n  - 外部有、库里缺某几集 → 外部数据显示缺集。\n  - 库内编号和外部对不上（库里多出一半以上外部没有的集号）→ 只标「待确认」，不计入确认缺集，避免绝对集号误报。\n  - 外部没有播出日期的集不算缺。\n- 查询结果缓存在插件数据目录的 `source-cache.json`，默认 7 天内不重复联网。\n- 配置有问题（例如选了 TMDB 没填 Key）时只记录原因并跳过外部比对，不影响库内检查。\n- 报告页面增加外部数据源相关卡片和每部剧的外部比对信息。",
+          "releasedAt": 1796712977
+        },
+        {
           "version": "0.1.0",
           "protocol": 1,
           "minServerVersion": "0.17.7",
