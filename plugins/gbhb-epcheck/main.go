@@ -53,6 +53,12 @@ func main() {
 			if u := strings.TrimSpace(cfg.String("hostUrl")); u != "" && !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
 				return errors.New("宿主地址要以 http:// 或 https:// 开头")
 			}
+			if strings.EqualFold(strings.TrimSpace(cfg.String("source")), "tmdb") && strings.TrimSpace(cfg.String("tmdbApiKey")) == "" {
+				return errors.New("选了 TMDB 就要填 TMDB API Key")
+			}
+			if u := strings.TrimSpace(cfg.String("tmdbApiUrl")); u != "" && !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+				return errors.New("TMDB 地址要以 http:// 或 https:// 开头")
+			}
 			return nil
 		},
 
@@ -190,9 +196,18 @@ func (a *app) scan(ctx context.Context, h *sdk.Host, progress func(float64)) (*r
 			rep.Orphans = append(rep.Orphans, *g)
 		}
 		if progress != nil {
-			progress(float64(i+1) * 100 / float64(len(libs)))
+			progress(float64(i+1) * 50 / float64(len(libs)))
 		}
 	}
+
+	if err := a.applySources(ctx, h, cfg, rep, func(p float64) {
+		if progress != nil {
+			progress(50 + p*0.5)
+		}
+	}); err != nil {
+		return nil, err
+	}
+
 	summarize(rep)
 	if err := a.save(h, rep); err != nil {
 		return nil, fmt.Errorf("保存报告失败：%w", err)
@@ -201,9 +216,100 @@ func (a *app) scan(ctx context.Context, h *sdk.Host, progress func(float64)) (*r
 }
 
 func (a *app) summaryLine(rep *report) string {
-	return fmt.Sprintf("扫描 %d 个剧集库、%d 部剧、%d 集：有问题的剧 %d 部 / %d 季，确认缺集 %d，重复 %d，无集号 %d 条，待确认 %d 季，孤儿集 %d 条",
+	line := fmt.Sprintf("扫描 %d 个剧集库、%d 部剧、%d 集：有问题的剧 %d 部 / %d 季，确认缺集 %d，重复 %d，无集号 %d 条，待确认 %d 季，孤儿集 %d 条",
 		len(rep.Libraries), rep.SeriesCount, rep.EpisodeCount, rep.IssueSeries, rep.IssueSeasons,
 		rep.MissingEpisodes, rep.DuplicateEpisodes, rep.UnnumberedCount, rep.PendingSeasons, rep.OrphanEpisodes)
+	if rep.SourceName != "" && rep.SourceName != "off" {
+		line += fmt.Sprintf("；外部数据源 %s：查到 %d 部，整季缺失 %d 季，外部显示缺 %d 集（编号不一致待确认 %d 集），未匹配 %d 部，失败 %d 部",
+			rep.SourceName, rep.SourceChecked, rep.SourceMissingSeasons, rep.SourceMissingEpisodes, rep.SourcePendingEpisodes, rep.SourceUnmatched, rep.SourceErrors)
+	}
+	return line
+}
+
+// ───── 外部数据源（阶段 2）─────
+
+func newFetcher(cfg sdk.Config) (sourceFetcher, error) {
+	switch strings.ToLower(strings.TrimSpace(cfg.String("source"))) {
+	case "", "off":
+		return nil, nil
+	case "tmdb":
+		key := strings.TrimSpace(cfg.String("tmdbApiKey"))
+		if key == "" {
+			return nil, errors.New("选了 TMDB 但没有填 API Key")
+		}
+		base := strings.TrimSpace(cfg.String("tmdbApiUrl"))
+		if base == "" {
+			base = "https://api.themoviedb.org"
+		}
+		return &tmdbFetcher{c: newHTTPJSON(250 * time.Millisecond), base: base, key: key}, nil
+	case "tvmaze":
+		return &tvmazeFetcher{c: newHTTPJSON(600 * time.Millisecond), base: tvmazeBase}, nil // TVmaze 限速约 20 次 / 10 秒
+	}
+	return nil, fmt.Errorf("未知的外部数据源：%s", cfg.String("source"))
+}
+
+// applySources 逐部剧查外部数据源并比对。配置有问题时只记录原因，不影响库内检查。
+func (a *app) applySources(ctx context.Context, h *sdk.Host, cfg sdk.Config, rep *report, progress func(float64)) error {
+	rep.SourceName = "off"
+	fetcher, err := newFetcher(cfg)
+	if err != nil {
+		rep.SourceNote = err.Error()
+		h.Warn("外部数据源没有启用", "reason", err.Error())
+		return nil
+	}
+	if fetcher == nil {
+		return nil
+	}
+	rep.SourceName = fetcher.name()
+	ttlDays := 7
+	if _, ok := cfg["sourceCacheDays"]; ok {
+		if v := int(cfg.Int("sourceCacheDays")); v >= 0 {
+			ttlDays = v
+		}
+	}
+	cache := loadSourceCache(filepath.Join(h.DataDir(), "source-cache.json"))
+	today := time.Now().In(a.loc).Format("2006-01-02")
+	now := time.Now().Unix()
+	total := len(rep.Series)
+	for i := range rep.Series {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		sr := &rep.Series[i]
+		q := sourceQuery{Tmdb: sr.TmdbID, Imdb: sr.ImdbID, Tvdb: sr.TvdbID}
+		queryID := q.Tmdb
+		if fetcher.name() == "tvmaze" {
+			queryID = q.Imdb + "/" + q.Tvdb
+		}
+		if strings.Trim(queryID, "/") == "" {
+			// 这部剧没有可用于查询的外部 ID：算「未匹配」，不算失败
+			sr.Source = &sourceInfo{Source: fetcher.name(), Checked: false}
+			continue
+		}
+		key := fetcher.name() + ":" + queryID
+		if show, ok := cache.get(key, ttlDays, now); ok {
+			applySource(sr, show, true)
+			continue
+		}
+		show, err := fetcher.fetch(ctx, q, today)
+		switch {
+		case err != nil:
+			sr.Source = &sourceInfo{Source: fetcher.name(), Checked: false, Error: err.Error()}
+			h.Warn("查询外部数据源失败", "series", sr.Name, "error", err.Error())
+		case show == nil:
+			sr.Source = &sourceInfo{Source: fetcher.name(), Checked: false}
+		default:
+			cache.put(key, show)
+			applySource(sr, show, false)
+		}
+		if progress != nil && total > 0 {
+			progress(float64(i+1) * 100 / float64(total))
+		}
+	}
+	if err := cache.save(); err != nil {
+		h.Warn("保存外部数据源缓存失败", "error", err.Error())
+	}
+	return nil
 }
 
 // ───── HTTP ─────
