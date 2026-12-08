@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.2.2",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-epcheck-v0.2.2/gbhb-epcheck-0.2.2.zip",
+          "sha256": "5161215e977524a088edbe96898ac77edbdfda0c2e0ef0ec9fa120af597477be",
+          "size": 5002195,
+          "changelog": "# 0.2.2\n\n- 圆点语义调整为：灰色空心 = 在库，红色空心 = 缺集，蓝色实心 = 同一集有多个版本，虚线 = 在库但 TMDB 没有这集的数据。\n- 新增多版本识别：同一集存在多个媒体源（例如 2160p + 1080p 两个文件）或多个条目时标记为多版本。\n- 编号与外部数据源不一致的季，外部显示的缺集不再画成红色缺集，只在文字里标「待确认」。\n- 库里没有、外部数据源也没有的集号不再画圆点。",
+          "releasedAt": 1796716568
+        },
+        {
           "version": "0.2.1",
           "protocol": 1,
           "minServerVersion": "0.17.7",
