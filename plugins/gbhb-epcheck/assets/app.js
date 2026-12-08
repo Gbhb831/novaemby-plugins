@@ -55,23 +55,36 @@ function seasonLabel(se) {
   return se.season < 0 ? '未知季' : 'S' + String(se.season).padStart(2, '0')
 }
 
-// 一季的集号圆点：在库的实心，缺的灰色空心，外部数据源里没有的不画边框
+// 一季的集号圆点：灰色空心 = 在库，红色空心 = 缺集，蓝色实心 = 多版本，虚线 = 在库但 TMDB 无数据
 function dots(se) {
   const present = new Set(se.present || [])
   const expected = se.expected && se.expected.length ? new Set(se.expected) : null
+  const multi = new Set(se.multiVersion || [])
+  const confirmed = new Set(se.missing || [])
+  // 编号与外部不一致时，外部显示的缺集只作「待确认」，不画成缺集
+  const sourceMissing = new Set(se.numberingMismatch ? [] : (se.sourceMissing || []))
   const max = Math.max(se.max || 0, expected ? Math.max(...expected) : 0)
   if (!max) return ''
   if (max > 120) {
     // 集数太多（比如绝对集号的长番）不画圆点，改用区间文字
     const miss = se.missing && se.missing.length ? ranges(se.missing) : ''
-    return `<div class="dots compact">共 ${max} 集${miss ? '，缺 ' + esc(miss) : ''}</div>`
+    const mv = se.multiVersion && se.multiVersion.length ? `，多版本 ${se.multiVersion.length} 集` : ''
+    return `<div class="dots compact">共 ${max} 集${miss ? '，缺 ' + esc(miss) : ''}${mv}</div>`
   }
+  const tips = { in: '在库', miss: '缺集', multi: '多版本', na: '在库但 TMDB 无数据' }
   const out = []
   for (let n = 1; n <= max; n++) {
-    let cls = 'off'
-    if (present.has(n)) cls = 'on'
-    else if (expected && !expected.has(n)) cls = 'na'
-    out.push(`<span class="dot ${cls}" title="E${String(n).padStart(2, '0')} ${present.has(n) ? '在库' : (cls === 'na' ? '外部数据源没有这集' : '缺')}">${n}</span>`)
+    let cls = ''
+    if (present.has(n)) {
+      if (multi.has(n)) cls = 'multi'
+      else if (expected && !expected.has(n)) cls = 'na'
+      else cls = 'in'
+    } else if (confirmed.has(n) || sourceMissing.has(n)) {
+      cls = 'miss'
+    } else {
+      continue // 库里没有、外部数据源也没有这集：不画
+    }
+    out.push(`<span class="dot ${cls}" title="E${String(n).padStart(2, '0')} ${tips[cls]}">${n}</span>`)
   }
   return `<div class="dots">${out.join('')}</div>`
 }
@@ -88,6 +101,7 @@ function seasonBlock(se, series) {
   }
   if (se.missing.length) rows.push(`<div class="row miss"><span class="k">缺集</span><span class="v">${esc(ranges(se.missing))}</span></div>`)
   if (se.duplicates.length) rows.push(`<div class="row dup"><span class="k">重复</span><span class="v">${esc(ranges(se.duplicates))}</span></div>`)
+  if (se.multiVersion && se.multiVersion.length) rows.push(`<div class="row"><span class="k">多版本</span><span class="v">${esc(ranges(se.multiVersion))}</span></div>`)
   if (se.noNumber) rows.push(`<div class="row"><span class="k">无集号</span><span class="v">${se.noNumber} 条</span></div>`)
   if (se.startOffset > 0) rows.push(`<div class="row pend"><span class="k">待确认</span><span class="v">从 E${se.min} 开始，前 ${se.startOffset} 集不在库内</span></div>`)
   if (se.pendingGap > 0) rows.push(`<div class="row pend"><span class="k">待确认</span><span class="v">与上一季之间缺 ${se.pendingGap} 集</span></div>`)
@@ -178,9 +192,10 @@ function render() {
     return
   }
   $('panel').innerHTML = `<div class="legend">
-      <span class="lg"><span class="dot on">1</span>在库</span>
-      <span class="lg"><span class="dot off">2</span>缺</span>
-      <span class="lg"><span class="dot na">3</span>外部数据源没有这集</span>
+      <span class="lg"><span class="dot in">1</span>在库</span>
+      <span class="lg"><span class="dot miss">2</span>缺集</span>
+      <span class="lg"><span class="dot multi">3</span>多版本</span>
+      <span class="lg"><span class="dot na">4</span>在库但 TMDB 无数据</span>
     </div><div class="grid">${cards.join('')}</div>`
   // 海报加载失败时换成占位块
   for (const img of $('panel').querySelectorAll('img.poster')) {
