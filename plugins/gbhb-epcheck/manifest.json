@@ -1,0 +1,62 @@
+{
+  "id": "gbhb-epcheck",
+  "name": "缺集检查",
+  "version": "0.1.0",
+  "protocol": 1,
+  "description": "枚举媒体库里的剧集，按季检查集号断档、重复和起始集号异常，生成报告页面。只读：不修改媒体库、不动文件、不读宿主数据库。",
+  "author": "Gbhb831",
+  "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+  "minServerVersion": "0.17.7",
+  "entry": {
+    "linux/amd64": "bin/gbhb-epcheck-linux-amd64",
+    "linux/arm64": "bin/gbhb-epcheck-linux-arm64"
+  },
+  "routes": [
+    { "method": "GET", "path": "/epcheck", "auth": "admin" },
+    { "method": "GET", "path": "/epcheck/", "auth": "admin" },
+    { "method": "GET", "path": "/epcheck/app.js", "auth": "admin" },
+    { "method": "GET", "path": "/epcheck/styles.css", "auth": "admin" },
+    { "method": "GET", "path": "/epcheck/api/report", "auth": "admin" },
+    { "method": "POST", "path": "/epcheck/api/scan", "auth": "admin", "timeoutSec": 180 }
+  ],
+  "page": {
+    "title": "缺集检查",
+    "path": "/epcheck",
+    "icon": "list-checks"
+  },
+  "config": [
+    {
+      "key": "apiKey",
+      "type": "secret",
+      "label": "管理员 API 密钥",
+      "description": "用于读取媒体库条目（只读查询）。在 NovaEmby 控制台 → API 密钥里创建，需要管理员权限。",
+      "required": true
+    },
+    {
+      "key": "hostUrl",
+      "type": "string",
+      "label": "宿主地址",
+      "description": "插件访问宿主接口用的地址。容器用 host 网络时填 http://127.0.0.1:端口；端口见 NovaEmby 实际监听端口。",
+      "default": "http://127.0.0.1:8098",
+      "required": true,
+      "maxLength": 200
+    },
+    {
+      "key": "ignoreSpecials",
+      "type": "bool",
+      "label": "忽略特别篇",
+      "description": "开启时不检查第 0 季（特别篇 / SP），避免把花絮、番外当成缺集。",
+      "default": true
+    }
+  ],
+  "memoryLimitMb": 128,
+  "tasks": [
+    {
+      "key": "Scan",
+      "name": "扫描剧集缺集",
+      "description": "枚举全部剧集库，按季检查集号断档、重复和起始集号异常，并更新报告。",
+      "defaultEnabled": true,
+      "defaultTriggers": []
+    }
+  ]
+}
