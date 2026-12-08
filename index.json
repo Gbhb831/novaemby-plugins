@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.2.1",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-epcheck-v0.2.1/gbhb-epcheck-0.2.1.zip",
+          "sha256": "c6d4f3fafcb0551b07844621fd5eaf900b227effd1145f739015ea4ace883e34",
+          "size": 5000679,
+          "changelog": "# 0.2.1\n\n- 报告页面改成集号圆点展示：每季一行，在库的集号是实心圆点，缺的是灰色空心圆点，外部数据源里没有的集是虚线圆点；面板顶部加了图例。\n- 集数超过 120 的季（绝对集号的长番）不画圆点，改用区间文字，避免页面过重。\n- 圆点下方保留原有的文字说明（缺集区间、重复、待确认、编号不一致）。",
+          "releasedAt": 1796715779
+        },
+        {
           "version": "0.2.0",
           "protocol": 1,
           "minServerVersion": "0.17.7",
