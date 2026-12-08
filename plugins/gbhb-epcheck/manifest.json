@@ -1,7 +1,7 @@
 {
   "id": "gbhb-epcheck",
   "name": "缺集检查",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "protocol": 1,
   "description": "枚举媒体库里的剧集，按季检查集号断档、重复和起始集号异常，生成报告页面。只读：不修改媒体库、不动文件、不读宿主数据库。",
   "author": "Gbhb831",
@@ -17,7 +17,7 @@
     { "method": "GET", "path": "/epcheck/app.js", "auth": "admin" },
     { "method": "GET", "path": "/epcheck/styles.css", "auth": "admin" },
     { "method": "GET", "path": "/epcheck/api/report", "auth": "admin" },
-    { "method": "POST", "path": "/epcheck/api/scan", "auth": "admin", "timeoutSec": 180 }
+    { "method": "POST", "path": "/epcheck/api/scan", "auth": "admin", "timeoutSec": 300 }
   ],
   "page": {
     "title": "缺集检查",
@@ -40,6 +40,42 @@
       "default": "http://127.0.0.1:8098",
       "required": true,
       "maxLength": 200
+    },
+    {
+      "key": "source",
+      "type": "select",
+      "label": "外部数据源",
+      "description": "用来查每部剧「应该有多少集」，才能发现整季缺失。关闭时只做库内编号检查。",
+      "default": "off",
+      "options": [
+        { "value": "off", "label": "不联网（只查库内断档）" },
+        { "value": "tmdb", "label": "TMDB（需填 API Key，覆盖最全）" },
+        { "value": "tvmaze", "label": "TVmaze（免费无需 Key，中文剧覆盖差）" }
+      ]
+    },
+    {
+      "key": "tmdbApiKey",
+      "type": "secret",
+      "label": "TMDB API Key",
+      "description": "选了 TMDB 时必填。可用 NovaEmby 刮削设置里的那个 TMDB Key。",
+      "maxLength": 200
+    },
+    {
+      "key": "tmdbApiUrl",
+      "type": "string",
+      "label": "TMDB 接口地址",
+      "description": "默认 https://api.themoviedb.org；如果你的网络需要镜像或反代，可以改成对应地址。",
+      "default": "https://api.themoviedb.org",
+      "maxLength": 200
+    },
+    {
+      "key": "sourceCacheDays",
+      "type": "int",
+      "label": "外部数据缓存天数",
+      "description": "查过的剧在这么多天内不再联网查询；0 表示每次扫描都重新查（89 部剧会比较慢）。",
+      "default": 7,
+      "min": 0,
+      "max": 90
     },
     {
       "key": "ignoreSpecials",

@@ -42,7 +42,13 @@ function ranges(nums) {
 }
 
 function hasIssue(se) {
-  return !!(se.missing.length || se.duplicates.length || se.noNumber || se.startOffset || se.pendingGap)
+  return !!(se.missing.length || se.duplicates.length || se.noNumber || se.startOffset || se.pendingGap ||
+    (se.sourceMissing && se.sourceMissing.length) || se.numberingMismatch)
+}
+
+function seriesHasIssue(s) {
+  if (s.source && s.source.missingSeasons && s.source.missingSeasons.length) return true
+  return s.seasons.some(hasIssue)
 }
 
 function seasonLabel(se) {
@@ -52,6 +58,13 @@ function seasonLabel(se) {
 // 一季的缺失信息（显示在海报下方）
 function seasonBlock(se, series) {
   const rows = []
+  if (se.sourceMissing && se.sourceMissing.length) {
+    const label = se.numberingMismatch ? '待确认' : '外部显示缺'
+    rows.push(`<div class="row src"><span class="k">${label}</span><span class="v">${esc(ranges(se.sourceMissing))}</span></div>`)
+  }
+  if (se.numberingMismatch) {
+    rows.push(`<div class="row pend"><span class="k">编号不一致</span><span class="v">库内集号与外部对不上，结论待确认</span></div>`)
+  }
   if (se.missing.length) rows.push(`<div class="row miss"><span class="k">缺集</span><span class="v">${esc(ranges(se.missing))}</span></div>`)
   if (se.duplicates.length) rows.push(`<div class="row dup"><span class="k">重复</span><span class="v">${esc(ranges(se.duplicates))}</span></div>`)
   if (se.noNumber) rows.push(`<div class="row"><span class="k">无集号</span><span class="v">${se.noNumber} 条</span></div>`)
@@ -60,14 +73,33 @@ function seasonBlock(se, series) {
   if (!rows.length) rows.push('<div class="row ok"><span class="k">正常</span><span class="v">集号连续</span></div>')
   const abs = series.absoluteNumbering ? '<span class="chip">绝对集号</span>' : ''
   return `<div class="season">
-    <div class="shead"><span class="slabel">${seasonLabel(se)}</span><span class="scount">库内 ${se.count} 集${se.present.length ? '（' + esc(ranges(se.present)) + '）' : ''}</span>${abs}</div>
+    <div class="shead"><span class="slabel">${seasonLabel(se)}</span><span class="scount">库内 ${se.count} 集${se.present.length ? '（' + esc(ranges(se.present)) + '）' : ''}${se.expected && se.expected.length ? ' · 外部应有 ' + se.expected.length + ' 集' : ''}</span>${abs}</div>
+    ${rows.join('')}
+  </div>`
+}
+
+function sourceBlock(s) {
+  const src = s.source
+  if (!src) return ''
+  if (src.error) return `<div class="srcbox err">外部数据源查询失败：${esc(src.error)}</div>`
+  if (!src.checked) return '<div class="srcbox">外部数据源里没有这部剧</div>'
+  const rows = []
+  if (src.missingSeasons && src.missingSeasons.length) {
+    rows.push(`<div class="row miss"><span class="k">整季缺失</span><span class="v">${src.missingSeasons.map((n) => 'S' + String(n).padStart(2, '0')).join('、')}</span></div>`)
+  }
+  if (!rows.length && !s.seasons.some((se) => (se.sourceMissing && se.sourceMissing.length) || se.numberingMismatch)) {
+    rows.push('<div class="row ok"><span class="k">外部比对</span><span class="v">已播出的集都在库里</span></div>')
+  }
+  return `<div class="srcbox">
+    <div class="shead"><span class="slabel">${esc(String(src.source || '').toUpperCase())}</span><span class="scount">应有 ${src.expectedTotal} 集${src.fromCache ? ' · 缓存' : ''}</span></div>
     ${rows.join('')}
   </div>`
 }
 
 function card(s) {
   const seasons = s.seasons.filter((se) => (state.onlyIssues ? hasIssue(se) : true))
-  if (!seasons.length) return ''
+  const showSource = !!s.source
+  if (!seasons.length && !(showSource && (!state.onlyIssues || (s.source.missingSeasons || []).length))) return ''
   const title = s.name || '（未命名）'
   const poster = `<img class="poster" loading="lazy" alt="" src="/emby/Items/${encodeURIComponent(s.seriesId)}/Images/Primary?maxHeight=420">`
   const fallback = `<div class="poster fallback" aria-hidden="true">${esc(title.slice(0, 2))}</div>`
@@ -78,7 +110,7 @@ function card(s) {
       <h3 class="name"><a href="${href}" target="_top" title="在媒体库中打开">${esc(title)}</a></h3>
       <div class="sub">${s.year ? esc(s.year) + ' · ' : ''}${esc(s.library)} · ${s.episodeCount} 集</div>
     </div>
-    <div class="issues">${seasons.map((se) => seasonBlock(se, s)).join('')}</div>
+    <div class="issues">${sourceBlock(s)}${seasons.map((se) => seasonBlock(se, s)).join('')}</div>
   </article>`
 }
 
@@ -90,22 +122,32 @@ function render() {
     $('panel').innerHTML = '<div class="empty">点右上角「重新扫描」开始第一次检查</div>'
     return
   }
-  $('stats').innerHTML = [
+  const statCards = [
     statCard('确认缺集', rep.missingEpisodes, `${rep.issueSeries} 部剧有问题`),
     statCard('待确认', rep.pendingEpisodes, `${rep.pendingSeasons} 个季`),
     statCard('重复 / 无集号', `${rep.duplicateEpisodes} / ${rep.unnumberedCount}`, rep.orphanEpisodes ? `孤儿集 ${rep.orphanEpisodes} 条` : '无孤儿集'),
     statCard('扫描到的单集', rep.enumeratedCount, rep.hostEpisodeCount ? `宿主合计 ${rep.hostEpisodeCount}` : ''),
-  ].join('')
+  ]
+  if (rep.sourceName && rep.sourceName !== 'off') {
+    statCards.push(statCard('外部显示缺集', rep.sourceMissingEpisodes, `整季缺失 ${rep.sourceMissingSeasons} 季`))
+    statCards.push(statCard('外部待确认', rep.sourcePendingEpisodes, `编号不一致`))
+    statCards.push(statCard('外部匹配', `${rep.sourceChecked} / ${rep.seriesCount}`, `未匹配 ${rep.sourceUnmatched} · 失败 ${rep.sourceErrors}`))
+  }
+  $('stats').innerHTML = statCards.join('')
   const diff = rep.hostEpisodeCount && rep.hostEpisodeCount !== rep.enumeratedCount
     ? ` · 注意：与宿主合计相差 ${Math.abs(rep.hostEpisodeCount - rep.enumeratedCount)} 集`
     : ''
-  $('sub').textContent = `${rep.libraries.length} 个剧集库 · 扫描于 ${fmtTime(rep.generatedAt, rep.timeZone)} · 宿主 ${rep.hostVersion}${diff}`
+  const srcText = !rep.sourceName || rep.sourceName === 'off'
+    ? (rep.sourceNote ? ` · 外部数据源未启用（${rep.sourceNote}）` : ' · 外部数据源未启用')
+    : ` · 外部数据源 ${String(rep.sourceName).toUpperCase()}`
+  $('sub').textContent = `${rep.libraries.length} 个剧集库 · 扫描于 ${fmtTime(rep.generatedAt, rep.timeZone)} · 宿主 ${rep.hostVersion}${srcText}${diff}`
 
   const q = state.q.trim().toLowerCase()
   const cards = []
   for (const s of rep.series) {
     if (state.lib && s.library !== state.lib) continue
     if (q && !String(s.name || '').toLowerCase().includes(q)) continue
+    if (state.onlyIssues && !seriesHasIssue(s)) continue
     const html = card(s)
     if (html) cards.push(html)
   }
