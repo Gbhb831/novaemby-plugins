@@ -3,6 +3,29 @@
   "name": "Gbhb831/novaemby-plugins 的插件",
   "plugins": [
     {
+      "id": "gbhb-epcheck",
+      "name": "缺集检查",
+      "description": "枚举媒体库里的剧集，按季检查集号断档、重复和起始集号异常，生成报告页面。只读：不修改媒体库、不动文件、不读宿主数据库。",
+      "author": "Gbhb831",
+      "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-epcheck-v0.1.0/gbhb-epcheck-0.1.0.zip",
+          "sha256": "2c05b7d57cbb23e13eb009aa48dec1a80bceb89d5157080fbd858e5c21dce014",
+          "size": 4946624,
+          "changelog": "# 0.1.0\n\n首个版本（阶段 1：库内断档检测，不联网）。\n\n- 枚举全部剧集库的剧集和单集，按季检查：季内集号空洞、重复集号、没有集号的条目、起始集号异常。\n- 绝对集号单独处理：集号接着上一季往上走的剧（如航海王）只把季间小缺口算缺集，大缺口和起始集号异常标为「待确认」，避免虚报。\n- 报告页面：和媒体库一样的海报卡片（封面 + 剧名 + 年份），缺失信息显示在卡片下方；可搜剧名、按库筛选、只看有问题的；点击海报或剧名跳到媒体库条目页。\n- 手动扫描（页面按钮或计划任务「扫描剧集缺集」），结果缓存到插件数据目录的 `report.json`。\n- 与宿主按条目查询的单集总数对账，并在报告里显示；找不到所属剧集的单集单独列出。\n- 全程只读：不修改媒体库、不动文件、不读宿主数据库。",
+          "releasedAt": 1796711981
+        }
+      ]
+    },
+    {
       "id": "gbhb-playstats",
       "name": "播放统计看板",
       "description": "把播放事件合并成会话记录，统计实际观看时长、看完率，并按用户、设备、内容、日期和时段生成看板，支持 CSV 导出。只读：不修改媒体库、不读取宿主数据库，数据保存在插件自己的数据目录。",
