@@ -22,6 +22,8 @@ type seasonReport struct {
 	StartOffset int   `json:"startOffset"` // 起始集号之前的集数；大于 0 表示待确认（可能是绝对集号）
 	PendingGap  int   `json:"pendingGap"`  // 与上一季之间的集号缺口过大，待确认（可能是整季缺失或编号不连续）
 
+	MultiVersion []int `json:"multiVersion"` // 同一集有多个版本（多条目或多个媒体源）
+
 	// 阶段 2：外部数据源比对（未启用外部数据源时为空）
 	Expected          []int `json:"expected"`          // 外部数据源里已播出的集号
 	SourceMissing     []int `json:"sourceMissing"`     // 外部有、库里没有的集号
@@ -113,17 +115,23 @@ type report struct {
 	SourceMissingSeasons  int    `json:"sourceMissingSeasons"`  // 整季缺失的季数
 }
 
-// buildSeasonReport 按季归并，找季内空洞、重复和无集号条目。
+// buildSeasonReport 按季归并，找季内空洞、重复、无集号条目和多版本。
 // 起始集号之前的缺口不在这里处理（要结合上一季判断是不是绝对集号）。
 func buildSeasonReport(season int, eps []item) seasonReport {
-	sr := seasonReport{Season: season, Count: len(eps), Present: []int{}, Missing: []int{}, Duplicates: []int{}}
+	sr := seasonReport{Season: season, Count: len(eps), Present: []int{}, Missing: []int{}, Duplicates: []int{}, MultiVersion: []int{}}
 	seen := map[int]int{}
+	versions := map[int]int{}
 	for _, e := range eps {
 		if e.IndexNumber == nil {
 			sr.NoNumber++
 			continue
 		}
 		seen[*e.IndexNumber]++
+		if n := len(e.MediaSources); n > 1 {
+			versions[*e.IndexNumber] += n
+		} else {
+			versions[*e.IndexNumber]++
+		}
 	}
 	if len(seen) == 0 {
 		return sr
@@ -137,6 +145,11 @@ func buildSeasonReport(season int, eps []item) seasonReport {
 	}
 	sort.Ints(nums)
 	sort.Ints(sr.Duplicates)
+	for _, n := range nums {
+		if versions[n] > 1 {
+			sr.MultiVersion = append(sr.MultiVersion, n)
+		}
+	}
 	sr.Present = nums
 	sr.Min, sr.Max = nums[0], nums[len(nums)-1]
 	for i := 1; i < len(nums); i++ {
