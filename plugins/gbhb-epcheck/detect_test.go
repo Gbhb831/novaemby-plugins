@@ -250,3 +250,28 @@ func TestSummarizeCountsSource(t *testing.T) {
 		t.Fatalf("外部缺集 / 整季缺失计数不对：%+v", rep)
 	}
 }
+
+func TestBuildSeasonReportMultiVersion(t *testing.T) {
+	// 同一集两个条目
+	r := buildSeasonReport(1, []item{ep(1, 1), ep(1, 1), ep(1, 2)})
+	if !reflect.DeepEqual(r.MultiVersion, []int{1}) {
+		t.Fatalf("重复条目应记为多版本：%v", r.MultiVersion)
+	}
+	// 同一集一个条目、两个媒体源（2160p + 1080p）
+	two := ep(1, 3)
+	two.MediaSources = []struct {
+		ID string `json:"Id"`
+	}{{ID: "a"}, {ID: "b"}}
+	r2 := buildSeasonReport(1, []item{ep(1, 1), two})
+	if !reflect.DeepEqual(r2.MultiVersion, []int{3}) {
+		t.Fatalf("多媒体源应记为多版本：%v", r2.MultiVersion)
+	}
+	if len(r2.Duplicates) != 0 {
+		t.Fatalf("多媒体源不算重复条目：%v", r2.Duplicates)
+	}
+	// 普通单版本不应标记
+	r3 := buildSeasonReport(1, []item{ep(1, 1), ep(1, 2)})
+	if len(r3.MultiVersion) != 0 {
+		t.Fatalf("单版本不应标记多版本：%v", r3.MultiVersion)
+	}
+}
