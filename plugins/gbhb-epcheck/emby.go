@@ -81,6 +81,9 @@ type item struct {
 	ProviderIDs       map[string]string `json:"ProviderIds"`
 	Path              string            `json:"Path"`
 	ProductionYear    int               `json:"ProductionYear"`
+	MediaSources      []struct {
+		ID string `json:"Id"`
+	} `json:"MediaSources"` // 一个条目可能有多个版本（媒体源）
 }
 
 type itemsPage struct {
@@ -138,7 +141,7 @@ func (c *hostClient) series(ctx context.Context, libID string) ([]item, error) {
 }
 
 func (c *hostClient) episodes(ctx context.Context, libID string) ([]item, error) {
-	return c.items(ctx, libID, "Episode", "ProviderIds,SeriesId,ParentIndexNumber,IndexNumber,Path")
+	return c.items(ctx, libID, "Episode", "ProviderIds,SeriesId,ParentIndexNumber,IndexNumber,Path,MediaSources")
 }
 
 // hostEpisodeCount 宿主按条目查询给出的单集总数（不带用户，等同全库）。
