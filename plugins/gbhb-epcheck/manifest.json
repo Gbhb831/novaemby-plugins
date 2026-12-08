@@ -1,7 +1,7 @@
 {
   "id": "gbhb-epcheck",
   "name": "缺集检查",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "protocol": 1,
   "description": "枚举媒体库里的剧集，按季检查集号断档、重复和起始集号异常，生成报告页面。只读：不修改媒体库、不动文件、不读宿主数据库。",
   "author": "Gbhb831",

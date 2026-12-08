@@ -55,6 +55,27 @@ function seasonLabel(se) {
   return se.season < 0 ? '未知季' : 'S' + String(se.season).padStart(2, '0')
 }
 
+// 一季的集号圆点：在库的实心，缺的灰色空心，外部数据源里没有的不画边框
+function dots(se) {
+  const present = new Set(se.present || [])
+  const expected = se.expected && se.expected.length ? new Set(se.expected) : null
+  const max = Math.max(se.max || 0, expected ? Math.max(...expected) : 0)
+  if (!max) return ''
+  if (max > 120) {
+    // 集数太多（比如绝对集号的长番）不画圆点，改用区间文字
+    const miss = se.missing && se.missing.length ? ranges(se.missing) : ''
+    return `<div class="dots compact">共 ${max} 集${miss ? '，缺 ' + esc(miss) : ''}</div>`
+  }
+  const out = []
+  for (let n = 1; n <= max; n++) {
+    let cls = 'off'
+    if (present.has(n)) cls = 'on'
+    else if (expected && !expected.has(n)) cls = 'na'
+    out.push(`<span class="dot ${cls}" title="E${String(n).padStart(2, '0')} ${present.has(n) ? '在库' : (cls === 'na' ? '外部数据源没有这集' : '缺')}">${n}</span>`)
+  }
+  return `<div class="dots">${out.join('')}</div>`
+}
+
 // 一季的缺失信息（显示在海报下方）
 function seasonBlock(se, series) {
   const rows = []
@@ -73,7 +94,8 @@ function seasonBlock(se, series) {
   if (!rows.length) rows.push('<div class="row ok"><span class="k">正常</span><span class="v">集号连续</span></div>')
   const abs = series.absoluteNumbering ? '<span class="chip">绝对集号</span>' : ''
   return `<div class="season">
-    <div class="shead"><span class="slabel">${seasonLabel(se)}</span><span class="scount">库内 ${se.count} 集${se.present.length ? '（' + esc(ranges(se.present)) + '）' : ''}${se.expected && se.expected.length ? ' · 外部应有 ' + se.expected.length + ' 集' : ''}</span>${abs}</div>
+    <div class="shead"><span class="slabel">${seasonLabel(se)}</span><span class="scount">库内 ${se.count} 集${se.expected && se.expected.length ? ' · 外部应有 ' + se.expected.length + ' 集' : ''}</span>${abs}</div>
+    ${dots(se)}
     ${rows.join('')}
   </div>`
 }
@@ -155,7 +177,11 @@ function render() {
     $('panel').innerHTML = '<div class="empty">没有符合条件的剧集</div>'
     return
   }
-  $('panel').innerHTML = `<div class="grid">${cards.join('')}</div>`
+  $('panel').innerHTML = `<div class="legend">
+      <span class="lg"><span class="dot on">1</span>在库</span>
+      <span class="lg"><span class="dot off">2</span>缺</span>
+      <span class="lg"><span class="dot na">3</span>外部数据源没有这集</span>
+    </div><div class="grid">${cards.join('')}</div>`
   // 海报加载失败时换成占位块
   for (const img of $('panel').querySelectorAll('img.poster')) {
     img.addEventListener('error', () => {
