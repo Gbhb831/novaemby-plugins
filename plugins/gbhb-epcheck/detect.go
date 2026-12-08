@@ -21,11 +21,35 @@ type seasonReport struct {
 	Max         int   `json:"max"`         // 最大集号（0 = 没有）
 	StartOffset int   `json:"startOffset"` // 起始集号之前的集数；大于 0 表示待确认（可能是绝对集号）
 	PendingGap  int   `json:"pendingGap"`  // 与上一季之间的集号缺口过大，待确认（可能是整季缺失或编号不连续）
+
+	// 阶段 2：外部数据源比对（未启用外部数据源时为空）
+	Expected          []int `json:"expected"`          // 外部数据源里已播出的集号
+	SourceMissing     []int `json:"sourceMissing"`     // 外部有、库里没有的集号
+	SourceExtra       []int `json:"sourceExtra"`       // 库里有、外部没有的集号
+	NumberingMismatch bool  `json:"numberingMismatch"` // 库内编号与外部不一致（结果待确认）
 }
 
-// HasIssue 这一季是否有问题或待确认项。
+// HasIssue 这一季是否有问题或待确认项（库内编号层面）。
 func (s seasonReport) HasIssue() bool {
 	return len(s.Missing) > 0 || len(s.Duplicates) > 0 || s.NoNumber > 0 || s.StartOffset > 0 || s.PendingGap > 0
+}
+
+// HasSourceIssue 这一季是否有外部数据源层面发现的问题。
+func (s seasonReport) HasSourceIssue() bool {
+	return len(s.SourceMissing) > 0 || s.NumberingMismatch
+}
+
+// sourceInfo 一部剧的外部数据源比对概况。
+type sourceInfo struct {
+	Source         string `json:"source"` // tmdb / tvmaze
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Checked        bool   `json:"checked"` // 是否成功查到
+	Error          string `json:"error,omitempty"`
+	FromCache      bool   `json:"fromCache"`
+	ExpectedTotal  int    `json:"expectedTotal"`  // 外部已播出集数合计
+	MissingSeasons []int  `json:"missingSeasons"` // 外部有、库里整季没有
+	Pending        bool   `json:"pending"`        // 存在编号不一致，结论待确认
 }
 
 // seriesReport 一部剧的检查结果。
@@ -33,6 +57,8 @@ type seriesReport struct {
 	SeriesID          string         `json:"seriesId"`
 	Name              string         `json:"name"`
 	TmdbID            string         `json:"tmdbId"`
+	ImdbID            string         `json:"imdbId"`
+	TvdbID            string         `json:"tvdbId"`
 	Library           string         `json:"library"`
 	Year              int            `json:"year"`
 	Path              string         `json:"path"`
@@ -40,6 +66,7 @@ type seriesReport struct {
 	IssueCount        int            `json:"issueCount"`        // 有问题或待确认的季数
 	AbsoluteNumbering bool           `json:"absoluteNumbering"` // 各季集号连续递增（绝对集号）
 	Seasons           []seasonReport `json:"seasons"`
+	Source            *sourceInfo    `json:"source,omitempty"`
 }
 
 // orphanGroup 找不到所属剧集的单集（SeriesId 在本库剧集列表里没有）。
@@ -74,6 +101,16 @@ type report struct {
 	PendingEpisodes   int            `json:"pendingEpisodes"`   // 待确认的集数（起始缺口 + 季间大缺口）
 	Series            []seriesReport `json:"series"`
 	Orphans           []orphanGroup  `json:"orphans"`
+
+	// 阶段 2：外部数据源
+	SourceName            string `json:"sourceName"`            // off / tmdb / tvmaze
+	SourceNote            string `json:"sourceNote,omitempty"`  // 外部数据源没启用的原因
+	SourceChecked         int    `json:"sourceChecked"`         // 成功查到的剧数
+	SourceErrors          int    `json:"sourceErrors"`          // 查询失败的剧数
+	SourceUnmatched       int    `json:"sourceUnmatched"`       // 外部数据源里没有的剧数
+	SourceMissingEpisodes int    `json:"sourceMissingEpisodes"` // 外部显示缺、且编号一致的集数
+	SourcePendingEpisodes int    `json:"sourcePendingEpisodes"` // 外部显示缺、但编号不一致（待确认）
+	SourceMissingSeasons  int    `json:"sourceMissingSeasons"`  // 整季缺失的季数
 }
 
 // buildSeasonReport 按季归并，找季内空洞、重复和无集号条目。
@@ -152,7 +189,7 @@ func applyStartGaps(seasons []seasonReport) bool {
 
 // buildSeriesReport 把一部剧的单集按季归并。ignoreSpecials 为真时跳过第 0 季。
 func buildSeriesReport(s item, eps []item, library string, ignoreSpecials bool) seriesReport {
-	sr := seriesReport{SeriesID: s.ID, Name: s.Name, TmdbID: s.ProviderIDs["Tmdb"], Library: library, Year: s.ProductionYear, Path: s.Path, EpisodeCount: len(eps), Seasons: []seasonReport{}}
+	sr := seriesReport{SeriesID: s.ID, Name: s.Name, TmdbID: s.ProviderIDs["Tmdb"], ImdbID: s.ProviderIDs["Imdb"], TvdbID: s.ProviderIDs["Tvdb"], Library: library, Year: s.ProductionYear, Path: s.Path, EpisodeCount: len(eps), Seasons: []seasonReport{}}
 	bySeason := map[int][]item{}
 	for _, e := range eps {
 		season := -1
@@ -181,6 +218,57 @@ func buildSeriesReport(s item, eps []item, library string, ignoreSpecials bool) 
 	return sr
 }
 
+// applySource 把外部数据源的「应有集数」和库内实际情况比对。
+// 规则：外部已播出的集号在库里没有 → 记为外部缺集；库里有、外部没有的集号超过库里一半 → 判为编号不一致，
+// 这时结论只作「待确认」，不计入确认缺集。外部有、库里整季没有 → 记为整季缺失。
+func applySource(sr *seriesReport, show *sourceShow, fromCache bool) {
+	info := &sourceInfo{Source: show.Source, ID: show.ID, Name: show.Name, Checked: true, FromCache: fromCache, MissingSeasons: []int{}}
+	bySeason := map[int]*seasonReport{}
+	for i := range sr.Seasons {
+		bySeason[sr.Seasons[i].Season] = &sr.Seasons[i]
+	}
+	for _, ss := range show.Seasons {
+		if ss.Season < 1 {
+			continue
+		}
+		info.ExpectedTotal += len(ss.Aired)
+		se := bySeason[ss.Season]
+		if se == nil || len(se.Present) == 0 {
+			if len(ss.Aired) > 0 {
+				info.MissingSeasons = append(info.MissingSeasons, ss.Season)
+			}
+			continue
+		}
+		se.Expected = append([]int{}, ss.Aired...)
+		present := map[int]bool{}
+		for _, n := range se.Present {
+			present[n] = true
+		}
+		for _, n := range ss.Aired {
+			if !present[n] {
+				se.SourceMissing = append(se.SourceMissing, n)
+			}
+		}
+		expected := map[int]bool{}
+		for _, n := range ss.Aired {
+			expected[n] = true
+		}
+		for _, n := range se.Present {
+			if !expected[n] {
+				se.SourceExtra = append(se.SourceExtra, n)
+			}
+		}
+		sort.Ints(se.SourceMissing)
+		sort.Ints(se.SourceExtra)
+		if len(se.SourceExtra)*2 > len(se.Present) {
+			se.NumberingMismatch = true
+			info.Pending = true
+		}
+	}
+	sort.Ints(info.MissingSeasons)
+	sr.Source = info
+}
+
 // summarize 汇总整份报告的计数。
 func summarize(rep *report) {
 	rep.SeriesCount = len(rep.Series)
@@ -202,5 +290,27 @@ func summarize(rep *report) {
 	}
 	for _, o := range rep.Orphans {
 		rep.OrphanEpisodes += o.Count
+	}
+	for _, s := range rep.Series {
+		if s.Source == nil {
+			continue
+		}
+		if s.Source.Error != "" {
+			rep.SourceErrors++
+			continue
+		}
+		if !s.Source.Checked {
+			rep.SourceUnmatched++
+			continue
+		}
+		rep.SourceChecked++
+		rep.SourceMissingSeasons += len(s.Source.MissingSeasons)
+		for _, se := range s.Seasons {
+			if se.NumberingMismatch {
+				rep.SourcePendingEpisodes += len(se.SourceMissing)
+			} else {
+				rep.SourceMissingEpisodes += len(se.SourceMissing)
+			}
+		}
 	}
 }

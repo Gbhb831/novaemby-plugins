@@ -168,3 +168,85 @@ func TestSummarize(t *testing.T) {
 		t.Fatalf("孤儿集计数不对：%d", rep.OrphanEpisodes)
 	}
 }
+
+// ───── 阶段 2：外部数据源比对 ─────
+
+func TestApplySourceFindsMissingEpisodes(t *testing.T) {
+	sr := buildSeriesReport(item{ID: "s1", Name: "某剧"}, epsRange(1, 1, 3), "库1", true)
+	applySource(&sr, &sourceShow{Source: "tmdb", ID: "1", Name: "某剧", Seasons: []sourceSeason{
+		{Season: 1, Aired: []int{1, 2, 3, 4, 5}},
+	}}, false)
+	if sr.Source == nil || !sr.Source.Checked || sr.Source.ExpectedTotal != 5 {
+		t.Fatalf("外部信息不对：%+v", sr.Source)
+	}
+	if len(sr.Seasons) != 1 || len(sr.Seasons[0].SourceMissing) != 2 {
+		t.Fatalf("应报外部缺 E04、E05：%+v", sr.Seasons[0].SourceMissing)
+	}
+	if sr.Seasons[0].NumberingMismatch {
+		t.Fatal("编号一致时不应判为不一致")
+	}
+	if len(sr.Source.MissingSeasons) != 0 {
+		t.Fatalf("不应有整季缺失：%v", sr.Source.MissingSeasons)
+	}
+}
+
+func TestApplySourceMissingWholeSeason(t *testing.T) {
+	sr := buildSeriesReport(item{ID: "s1", Name: "某剧"}, epsRange(1, 1, 3), "库1", true)
+	applySource(&sr, &sourceShow{Source: "tmdb", ID: "1", Seasons: []sourceSeason{
+		{Season: 1, Aired: []int{1, 2, 3}},
+		{Season: 2, Aired: []int{1, 2, 3, 4}},
+	}}, false)
+	if len(sr.Source.MissingSeasons) != 1 || sr.Source.MissingSeasons[0] != 2 {
+		t.Fatalf("应报第 2 季整季缺失：%v", sr.Source.MissingSeasons)
+	}
+}
+
+func TestApplySourceNumberingMismatchIsPending(t *testing.T) {
+	// 库里用绝对集号（100–110），外部第 1 季只有 1–10
+	sr := buildSeriesReport(item{ID: "s1", Name: "航海王"}, epsRange(1, 100, 110), "库1", true)
+	applySource(&sr, &sourceShow{Source: "tmdb", ID: "1", Seasons: []sourceSeason{
+		{Season: 1, Aired: []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}},
+	}}, false)
+	if !sr.Seasons[0].NumberingMismatch || !sr.Source.Pending {
+		t.Fatalf("编号对不上时应标待确认：%+v", sr.Seasons[0])
+	}
+	rep := &report{Series: []seriesReport{sr}}
+	summarize(rep)
+	if rep.SourceMissingEpisodes != 0 || rep.SourcePendingEpisodes == 0 {
+		t.Fatalf("编号不一致的缺集不应计入确认：%+v", rep)
+	}
+}
+
+func TestApplySourceIgnoresSpecialsAndUnknown(t *testing.T) {
+	sr := buildSeriesReport(item{ID: "s1", Name: "某剧"}, epsRange(1, 1, 2), "库1", true)
+	applySource(&sr, &sourceShow{Source: "tmdb", ID: "1", Seasons: []sourceSeason{
+		{Season: 0, Aired: []int{1, 2}},                    // 特别篇不看
+		{Season: 1, Aired: []int{1, 2}, Unknown: []int{3}}, // 没有播出日期的不算缺
+	}}, false)
+	if len(sr.Seasons[0].SourceMissing) != 0 {
+		t.Fatalf("特别篇和未播出集不应算缺：%v", sr.Seasons[0].SourceMissing)
+	}
+	if sr.Source.ExpectedTotal != 2 {
+		t.Fatalf("应有集数应为 2，实际 %d", sr.Source.ExpectedTotal)
+	}
+}
+
+func TestSummarizeCountsSource(t *testing.T) {
+	sr := buildSeriesReport(item{ID: "s1", Name: "某剧"}, epsRange(1, 1, 3), "库1", true)
+	applySource(&sr, &sourceShow{Source: "tmdb", ID: "1", Seasons: []sourceSeason{
+		{Season: 1, Aired: []int{1, 2, 3, 4}},
+		{Season: 2, Aired: []int{1, 2}},
+	}}, false)
+	unmatched := buildSeriesReport(item{ID: "s2", Name: "无数据"}, epsRange(1, 1, 2), "库1", true)
+	unmatched.Source = &sourceInfo{Source: "tmdb", Checked: false}
+	failed := buildSeriesReport(item{ID: "s3", Name: "失败"}, epsRange(1, 1, 2), "库1", true)
+	failed.Source = &sourceInfo{Source: "tmdb", Checked: false, Error: "超时"}
+	rep := &report{Series: []seriesReport{sr, unmatched, failed}}
+	summarize(rep)
+	if rep.SourceChecked != 1 || rep.SourceUnmatched != 1 || rep.SourceErrors != 1 {
+		t.Fatalf("外部计数不对：%+v", rep)
+	}
+	if rep.SourceMissingEpisodes != 1 || rep.SourceMissingSeasons != 1 {
+		t.Fatalf("外部缺集 / 整季缺失计数不对：%+v", rep)
+	}
+}
