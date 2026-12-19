@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.1.4",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-doubansync-v0.1.4/gbhb-doubansync-0.1.4.zip",
+          "sha256": "e215864f4d45f5d16292511e32d36604c7ed7822094e3226759bcbc6c50ffe4c",
+          "size": 5241848,
+          "changelog": "# 0.1.4（2026-12-19）\n\n- 彻底修复列表读取：实测 frodo interests 接口**忽略 status 参数**，永远返回混合标记列表（按标记时间倒序），且 total 字段不可信。改为遍历一次混合列表，按条目自带状态归一化：`mark`/`wish` → 想看，`collect`/`done` → 已看，`do`（在看）跳过。\n- 翻页结束改用空页判断（不再信 total）；单页上限实测 49 条。\n- 测试 Cookie 的想看/已看计数改为遍历统计，不再读错误的 total。\n- 移除诊断用的临时采样代码，保留 /doubansync/api/diag 状态分布查询。\n- 实测数据：少爷豆瓣想看 25 条、已看约 283 条（此前「305 想看」是误读 total）。",
+          "releasedAt": 1797669939
+        },
+        {
           "version": "0.1.3",
           "protocol": 1,
           "minServerVersion": "0.17.7",
