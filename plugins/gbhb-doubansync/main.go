@@ -95,6 +95,7 @@ func main() {
 			"GET /doubansync/app.js":           a.serveAsset("assets/app.js", "application/javascript; charset=utf-8"),
 			"GET /doubansync/styles.css":       a.serveAsset("assets/styles.css", "text/css; charset=utf-8"),
 			"GET /doubansync/api/status":       a.handleStatus,
+			"GET /doubansync/api/diag":         a.handleDiag,
 			"POST /doubansync/api/sync":        a.handleSync,
 			"POST /doubansync/api/test-cookie": a.handleTestCookie,
 			"POST /doubansync/api/match":       a.handleMatch,
@@ -296,6 +297,20 @@ func errString(err error) string {
 	return err.Error()
 }
 
+// handleDiag 诊断：marks 状态分布。
+func (a *app) handleDiag(h *sdk.Host, r *sdk.Request) *sdk.Response {
+	if resp := requireAdmin(r); resp != nil {
+		return resp
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	dist := map[string]int{}
+	for _, m := range a.st.Marks {
+		dist[m.Status]++
+	}
+	return sdk.JSON(http.StatusOK, map[string]any{"total": len(a.st.Marks), "byStatus": dist, "mappings": len(a.mp)})
+}
+
 // handleSync 手动触发同步（后台跑，页面轮询状态）。
 func (a *app) handleSync(h *sdk.Host, r *sdk.Request) *sdk.Response {
 	if resp := requireAdmin(r); resp != nil {
@@ -319,7 +334,7 @@ func (a *app) handleSync(h *sdk.Host, r *sdk.Request) *sdk.Response {
 	return sdk.JSON(http.StatusAccepted, map[string]any{"started": true, "full": full})
 }
 
-// handleTestCookie 验证 Cookie：拉一页想看/已看，返回 uid 和总数。
+// handleTestCookie 验证 Cookie：拉一页混合列表，返回 uid 和想看/已看计数。
 func (a *app) handleTestCookie(h *sdk.Host, r *sdk.Request) *sdk.Response {
 	if resp := requireAdmin(r); resp != nil {
 		return resp
@@ -328,20 +343,16 @@ func (a *app) handleTestCookie(h *sdk.Host, r *sdk.Request) *sdk.Response {
 	if err != nil {
 		return sdk.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
-	wish, err := dc.interests(r.Context, "wish", 0, 1)
+	wish, done, err := dc.countInterests(r.Context)
 	if err != nil {
-		return sdk.JSON(http.StatusBadGateway, map[string]string{"error": "读想看失败：" + err.Error()})
-	}
-	done, err := dc.interests(r.Context, "done", 0, 1)
-	if err != nil {
-		return sdk.JSON(http.StatusBadGateway, map[string]string{"error": "读已看失败：" + err.Error()})
+		return sdk.JSON(http.StatusBadGateway, map[string]string{"error": "读豆瓣列表失败：" + err.Error()})
 	}
 	a.mu.Lock()
 	a.st.UID = dc.ci.UID
-	a.addLog("info", fmt.Sprintf("Cookie 有效：豆瓣 UID %s，想看 %d / 已看 %d", dc.ci.UID, wish.Total, done.Total))
+	a.addLog("info", fmt.Sprintf("Cookie 有效：豆瓣 UID %s，想看 %d / 已看 %d", dc.ci.UID, wish, done))
 	_ = a.persist(h)
 	a.mu.Unlock()
-	return sdk.JSON(http.StatusOK, map[string]any{"uid": dc.ci.UID, "wishTotal": wish.Total, "doneTotal": done.Total})
+	return sdk.JSON(http.StatusOK, map[string]any{"uid": dc.ci.UID, "wishTotal": wish, "doneTotal": done})
 }
 
 // handleMatch 人工指定匹配：doubanId + Emby 条目 ID 或 IMDb 号。
