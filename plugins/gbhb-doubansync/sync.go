@@ -309,11 +309,13 @@ func (a *app) reverseReconcile(ctx context.Context, h *sdk.Host, dc *doubanClien
 		h.Info("新看完条目较多，本次只回写一部分", "total", len(fresh), "cap", reverseCap)
 		fresh = fresh[:reverseCap]
 	}
+	pushed := map[string]bool{}
 	for i := range fresh {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := a.pushDone(ctx, h, dc, hc, userID, &fresh[i]); err != nil {
+		_, err := a.pushDone(ctx, h, dc, hc, userID, &fresh[i])
+		if err != nil {
 			if errors.Is(err, errBanned) || errors.Is(err, context.Canceled) {
 				return err
 			}
@@ -321,13 +323,22 @@ func (a *app) reverseReconcile(ctx context.Context, h *sdk.Host, dc *doubanClien
 			a.mu.Lock()
 			a.addLog("warn", fmt.Sprintf("回写《%s》失败：%v", fresh[i].Name, err))
 			a.mu.Unlock()
+			continue // 失败的留在基线外，下次重试
 		}
+		// 写成功、或确认豆瓣没有对应条目（已记日志），都算处理完
+		pushed[fresh[i].ID] = true
 	}
-	// 刷新基线为当前已看集合（取消已看的条目移出基线，重新看完会再次回写）
+	// 刷新基线为当前已看集合（取消已看的条目移出基线，重新看完会再次回写）；
+	// 超出本次上限没来得及回写的留在基线外，下次继续。
 	a.mu.Lock()
 	np := map[string]bool{}
 	for _, it := range played {
 		np[it.ID] = true
+	}
+	for _, it := range fresh {
+		if !pushed[it.ID] {
+			delete(np, it.ID)
+		}
 	}
 	a.st.ReversePlayed = np
 	_ = a.persist(h)
@@ -390,21 +401,21 @@ func (a *app) resolveDoubanID(ctx context.Context, dc *doubanClient, it *item) (
 	return "", nil
 }
 
-// pushDone 把一部看完的条目回写豆瓣已看。
-func (a *app) pushDone(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, userID string, it *item) error {
+// pushDone 把一部看完的条目回写豆瓣已看。返回是否真的写到了豆瓣。
+func (a *app) pushDone(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, userID string, it *item) (bool, error) {
 	id, err := a.resolveDoubanID(ctx, dc, it)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if id == "" {
 		a.mu.Lock()
 		a.addLog("warn", fmt.Sprintf("看完《%s》，但豆瓣没找到对应条目，跳过回写", it.Name))
 		_ = a.persist(h)
 		a.mu.Unlock()
-		return nil
+		return false, nil
 	}
 	if err := dc.markStatus(ctx, id, "done"); err != nil {
-		return err
+		return false, err
 	}
 	a.mu.Lock()
 	a.st.ReversePushed++
@@ -424,7 +435,7 @@ func (a *app) pushDone(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *h
 	a.addLog("info", fmt.Sprintf("已回写豆瓣已看：《%s》", it.Name))
 	_ = a.persist(h)
 	a.mu.Unlock()
-	return nil
+	return true, nil
 }
 
 // ───── 事件 ─────
@@ -495,7 +506,7 @@ func (a *app) reverseOne(ctx context.Context, h *sdk.Host, cfg sdk.Config, userI
 	if err != nil {
 		return
 	}
-	if err := a.pushDone(ctx, h, dc, hc, userID, ext); err != nil && !errors.Is(err, errBanned) {
+	if _, err := a.pushDone(ctx, h, dc, hc, userID, ext); err != nil && !errors.Is(err, errBanned) {
 		h.Warn("看完回写豆瓣失败", "item", ext.Name, "error", err.Error())
 	}
 }
