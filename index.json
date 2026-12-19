@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.1.2",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-doubansync-v0.1.2/gbhb-doubansync-0.1.2.zip",
+          "sha256": "d373e61e2073268b1352e62ed8423755ef60970141fc5d195679233254cc1c29",
+          "size": 5238635,
+          "changelog": "# 0.1.2（2026-12-19）\n\n- 修复翻页提前终止：frodo 单页实际最多返回 49 条（即使请求 count=50），旧版用「不足 50 条」判断末页，导致想看/已看列表只同步第一页（实测 305 条想看一条没同步、280 条已看只同步 49 条）。改为按接口返回的 total 判断结束。\n- 全量模式加单次运行请求预算（150 次豆瓣请求），防止大列表一次跑太久触发风控；没跑完的下次全量继续，只有两个列表都完整遍历后才清理「豆瓣已删除」的记录。\n- 页面状态栏提示首次全量是否完成。",
+          "releasedAt": 1797665730
+        },
+        {
           "version": "0.1.1",
           "protocol": 1,
           "minServerVersion": "0.17.7",
