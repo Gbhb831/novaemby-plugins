@@ -109,7 +109,7 @@ type subject struct {
 func (s subject) tv() bool { return s.IsTV || strings.EqualFold(s.Subtype, "tv") }
 
 type interest struct {
-	Status     string  `json:"status"` // wish / done / do
+	Status     string  `json:"status"` // wish / done / do；列表接口可能不返回，用查询的状态兜底
 	CreateTime string  `json:"create_time"`
 	Subject    subject `json:"subject"`
 }
@@ -290,6 +290,13 @@ func (c *doubanClient) interests(ctx context.Context, status string, start, coun
 	}
 	if err := frodoErr(p.Code, p.Msg); err != nil {
 		return nil, err
+	}
+	for i := range p.Interests {
+		// 列表接口的 status 不可靠（实测想看列表返 "mark"、已看列表部分条目不带），
+		// 一律用本次查询的状态；只有明确的 do（在看）保留。
+		if p.Interests[i].Status != "do" {
+			p.Interests[i].Status = status
+		}
 	}
 	return &p, nil
 }
