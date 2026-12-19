@@ -101,6 +101,7 @@ func main() {
 			"POST /doubansync/api/match":       a.handleMatch,
 			"POST /doubansync/api/ignore":      a.handleIgnore(true),
 			"POST /doubansync/api/restore":     a.handleIgnore(false),
+			"POST /doubansync/api/remark":      a.handleRemark,
 		},
 
 		Tasks: map[string]sdk.TaskFunc{
@@ -270,6 +271,7 @@ func (a *app) handleStatus(h *sdk.Host, r *sdk.Request) *sdk.Response {
 		"bannedUntil": a.st.BannedUntil, "wish": wish, "done": done, "unmatched": unmatched,
 		"favOps": a.st.FavOps, "playedOps": a.st.PlayedOps, "reversePushed": a.st.ReversePushed,
 		"reverseBaselined": a.st.ReverseBaselined, "forwardComplete": a.st.ForwardComplete, "mappings": len(a.mp),
+		"unfavOps": a.st.UnfavOps, "unwishOps": a.st.UnwishOps, "favBaseline": a.st.FavBaseline != nil,
 	}
 	a.mu.Unlock()
 	return sdk.JSON(http.StatusOK, map[string]any{
@@ -282,6 +284,7 @@ func (a *app) handleStatus(h *sdk.Host, r *sdk.Request) *sdk.Response {
 		"cookieError":   errString(cookieErr),
 		"embyUser":      cfg.String("embyUser"),
 		"reverseSync":   cfg.Bool("reverseSync"),
+		"unlinkWish":    cfg.Bool("unlinkWish"),
 		"timeZone":      a.loc.String(),
 		"state":         st,
 		"unmatchedList": un,
@@ -426,6 +429,32 @@ func (a *app) handleMatch(h *sdk.Host, r *sdk.Request) *sdk.Response {
 	_ = a.persist(h)
 	a.mu.Unlock()
 	return sdk.JSON(http.StatusOK, map[string]any{"ok": true, "item": it.Name})
+}
+
+// handleRemark 重新标豆瓣想看（测试/恢复用）：{doubanId, kind: movie|tv}。
+func (a *app) handleRemark(h *sdk.Host, r *sdk.Request) *sdk.Response {
+	if resp := requireAdmin(r); resp != nil {
+		return resp
+	}
+	var body struct {
+		DoubanID string `json:"doubanId"`
+		Kind     string `json:"kind"`
+	}
+	if err := json.Unmarshal(r.Body, &body); err != nil || body.DoubanID == "" {
+		return sdk.JSON(http.StatusBadRequest, map[string]string{"error": "要提供 doubanId"})
+	}
+	dc, err := a.client(h)
+	if err != nil {
+		return sdk.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	}
+	kind := body.Kind
+	if kind != "tv" {
+		kind = "movie"
+	}
+	if err := dc.markStatusKind(r.Context, kind, body.DoubanID, "wish"); err != nil {
+		return sdk.JSON(http.StatusBadGateway, map[string]string{"error": err.Error()})
+	}
+	return sdk.JSON(http.StatusOK, map[string]any{"ok": true})
 }
 
 // handleIgnore 忽略 / 恢复一个未匹配条目。

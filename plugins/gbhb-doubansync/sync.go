@@ -57,6 +57,7 @@ func (a *app) runSync(ctx context.Context, h *sdk.Host, full bool) (string, erro
 	if !full {
 		budget = maxPages * 2
 	}
+	unlink := cfg.Bool("unlinkWish")
 	// frodo 返回混合列表（忽略 status），只遍历一次，按条目自带状态分发。
 	used, doneAll, err := a.forwardStatus(ctx, h, dc, hc, idx, u.ID, "", full, seen, budget)
 	if err != nil {
@@ -66,16 +67,31 @@ func (a *app) runSync(ctx context.Context, h *sdk.Host, full bool) (string, erro
 	_ = used
 	if full && complete {
 		a.mu.Lock()
-		for id := range a.st.Marks {
-			if !seen[id] && a.st.Marks[id].Action != "reverse" {
-				delete(a.st.Marks, id) // 豆瓣上已删除的标记：只清记录，不动 Emby 状态
+		for id, m := range a.st.Marks {
+			if seen[id] || m.Action == "reverse" {
+				continue
 			}
+			// 豆瓣上已删除的标记：取消联动开启时，想看→同步取消收藏；其余只清记录。
+			if unlink && m.Status == "wish" && m.ItemID != "" {
+				if err := hc.removeFavorite(ctx, u.ID, m.ItemID); err != nil {
+					h.Warn("取消收藏失败", "item", m.Title, "error", err.Error())
+				} else {
+					a.st.UnfavOps++
+					a.addLog("info", fmt.Sprintf("豆瓣取消想看，同步取消收藏：《%s》", m.Title))
+				}
+			}
+			delete(a.st.Marks, id)
 		}
 		a.st.ForwardComplete = true
 		a.mu.Unlock()
 	}
 	if cfg.Bool("reverseSync") {
 		if err := a.reverseReconcile(ctx, h, dc, hc, u.ID); err != nil {
+			return "", a.fail(h, err)
+		}
+	}
+	if unlink {
+		if err := a.unlinkFavorites(ctx, h, dc, hc, u.ID); err != nil {
 			return "", a.fail(h, err)
 		}
 	}
@@ -367,6 +383,81 @@ func (a *app) reverseReconcile(ctx context.Context, h *sdk.Host, dc *doubanClien
 		}
 	}
 	a.st.ReversePlayed = np
+	_ = a.persist(h)
+	a.mu.Unlock()
+	return nil
+}
+
+// unlinkFavorites 取消联动：库里取消了收藏（且该片在豆瓣是想看）→ 取消豆瓣想看。
+// 首次开启只建收藏基线，不回溯取消；之后新取消的才联动。单次上限 reverseCap。
+func (a *app) unlinkFavorites(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, userID string) error {
+	favs, err := hc.favoriteItems(ctx, userID)
+	if err != nil {
+		return err
+	}
+	nowFav := map[string]bool{}
+	for _, it := range favs {
+		nowFav[it.ID] = true
+	}
+	a.mu.Lock()
+	if a.st.FavBaseline == nil {
+		a.st.FavBaseline = nowFav
+		a.addLog("info", fmt.Sprintf("取消联动基线已建立：%d 部现有收藏不回溯，之后取消收藏才联动豆瓣", len(favs)))
+		_ = a.persist(h)
+		a.mu.Unlock()
+		return nil
+	}
+	// 找出「基线里有、现在没了」的收藏 → 对应豆瓣想看的取消
+	var removed []string
+	for id := range a.st.FavBaseline {
+		if !nowFav[id] {
+			removed = append(removed, id)
+		}
+	}
+	a.mu.Unlock()
+	if len(removed) > reverseCap {
+		removed = removed[:reverseCap]
+	}
+	failed := map[string]bool{}
+	for _, itemID := range removed {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// 找对应的豆瓣想看记录
+		a.mu.Lock()
+		var doubanID, title string
+		for id, m := range a.st.Marks {
+			if m.ItemID == itemID && m.Status == "wish" {
+				doubanID, title = id, m.Title
+				break
+			}
+		}
+		a.mu.Unlock()
+		if doubanID == "" {
+			continue // 不是豆瓣想看来的收藏，不联动
+		}
+		if err := dc.unmark(ctx, doubanID); err != nil {
+			if errors.Is(err, errBanned) {
+				return err
+			}
+			h.Warn("取消豆瓣想看失败", "item", title, "error", err.Error())
+			failed[itemID] = true // 失败的留在基线里，下次重试
+			continue
+		}
+		a.mu.Lock()
+		a.st.UnwishOps++
+		delete(a.st.Marks, doubanID)
+		delete(a.st.FavBaseline, itemID)
+		a.addLog("info", fmt.Sprintf("取消收藏，同步取消豆瓣想看：《%s》", title))
+		_ = a.persist(h)
+		a.mu.Unlock()
+	}
+	// 刷新基线为当前收藏；失败的保留在基线里（视为仍收藏），下次继续重试。
+	a.mu.Lock()
+	for id := range failed {
+		nowFav[id] = true
+	}
+	a.st.FavBaseline = nowFav
 	_ = a.persist(h)
 	a.mu.Unlock()
 	return nil
