@@ -1,7 +1,7 @@
 {
   "id": "gbhb-doubansync",
   "name": "豆瓣同步",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "protocol": 1,
   "description": "双向同步豆瓣想看/已看：豆瓣想看 → Emby 收藏，豆瓣已看 → 标记已看；在 Emby 看完（达到宿主已看标准）自动回写豆瓣已看。按条目自带的豆瓣 / IMDb ID 精确匹配，片名+年份兜底，未匹配的可在线人工指定。低频请求、映射永久缓存、增量同步；被豆瓣风控时自动暂停并写活动记录。只改目标用户的收藏/已看状态，不删任何东西。",
   "author": "Gbhb831",
@@ -34,8 +34,8 @@
       "key": "doubanCookie",
       "type": "secret",
       "label": "豆瓣 Cookie（dbcl2）",
-      "description": "电脑浏览器登录 movie.douban.com → F12 → Application/应用 → Cookies → 复制 dbcl2 的值粘贴到这里（只填值或整段 Cookie 都行）。用于读取你的想看/已看和回写标记，几个月过期后重填一次。",
-      "required": true,
+      "description": "电脑浏览器登录 movie.douban.com → F12 → Application/应用 → Cookies → 复制 dbcl2 的值粘贴到这里（只填值或整段 Cookie 都行）。用于读取你的想看/已看和回写标记，几个月过期后重填一次。未填时同步任务会自动跳过。",
+      "required": false,
       "maxLength": 2000
     },
     {
