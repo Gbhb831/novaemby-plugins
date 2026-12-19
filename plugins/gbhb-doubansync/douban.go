@@ -206,7 +206,7 @@ func (c *doubanClient) checkBan(res *http.Response, body []byte) error {
 		c.tripBan("豆瓣跳转到验证码页面")
 		return errBanned
 	}
-	if strings.Contains(string(body), "有异常请求") || strings.Contains(string(body), "captcha") {
+	if strings.Contains(string(body), "有异常请求") {
 		c.tripBan("豆瓣提示异常请求")
 		return errBanned
 	}
