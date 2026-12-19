@@ -57,17 +57,13 @@ func (a *app) runSync(ctx context.Context, h *sdk.Host, full bool) (string, erro
 	if !full {
 		budget = maxPages * 2
 	}
-	complete := true
-	for _, status := range []string{"wish", "done"} {
-		used, doneAll, err := a.forwardStatus(ctx, h, dc, hc, idx, u.ID, status, full, seen, budget)
-		budget -= used
-		if err != nil {
-			return "", a.fail(h, err)
-		}
-		if !doneAll {
-			complete = false
-		}
+	// frodo 返回混合列表（忽略 status），只遍历一次，按条目自带状态分发。
+	used, doneAll, err := a.forwardStatus(ctx, h, dc, hc, idx, u.ID, "", full, seen, budget)
+	if err != nil {
+		return "", a.fail(h, err)
 	}
+	complete := doneAll
+	_ = used
 	if full && complete {
 		a.mu.Lock()
 		for id := range a.st.Marks {
@@ -141,8 +137,8 @@ func (a *app) markUnchanged(id string, in interest) bool {
 	return m.Status == in.Status && m.CreateTime == in.CreateTime && m.ItemID != ""
 }
 
-// forwardStatus 拉一个状态（wish/done）的列表并应用。返回消耗的豆瓣请求数和是否遍历完。
-// 注意：frodo 单页实际最多返 49 条（即使 count=50），不能用「不足 pageSize」判断末页。
+// forwardStatus 拉混合标记列表并应用。返回消耗的豆瓣请求数和是否遍历完。
+// 注意：frodo 单页实际最多返 49 条（即使 count=50），total 不可靠，用空页判断结束。
 func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, idx *libIndex, userID, status string, full bool, seen map[string]bool, budget int) (int, bool, error) {
 	start, used := 0, 0
 	for page := 0; page < maxPages; page++ {
@@ -158,24 +154,27 @@ func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, 
 			return used, false, err
 		}
 		if page == 0 {
-			h.Debug("豆瓣列表首页", "status", status, "total", p.Total, "count", len(p.Interests))
+			h.Debug("豆瓣列表首页", "total", p.Total, "count", len(p.Interests))
 		}
 		if len(p.Interests) == 0 {
 			return used, true, nil
 		}
 		allKnown := true
 		for _, in := range p.Interests {
+			if in.Status != "wish" && in.Status != "done" {
+				continue // do（在看）等其它状态不处理
+			}
 			id := string(in.Subject.ID)
 			seen[id] = true
 			a.mu.Lock()
 			known := a.markUnchanged(id, in)
-			// 旧版本可能把想看存成了未知状态（如 "mark"）：纠正为本次查询的状态，
-			// 匹配过的补写收藏，没匹配的重新走处理。
-			if m := a.st.Marks[id]; m != nil && in.Status != "do" {
+			// 旧版本可能把状态存错（如 "mark"）：纠正为归一化后的状态，
+			// 匹配过的补写收藏/已看，没匹配的重新走处理。
+			if m := a.st.Marks[id]; m != nil {
 				if m.Status != in.Status {
 					m.Status = in.Status
 					if m.AppliedAt > 0 {
-						known = false // 状态变了就重新处理（已匹配的补写收藏/已看，未匹配的重试）
+						known = false
 					}
 				} else if m.ItemID == "" && !a.st.Ignored[id] {
 					known = false // 未匹配的每次重试（匹配离线，不耗豆瓣请求）
@@ -191,11 +190,8 @@ func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, 
 			}
 		}
 		start += len(p.Interests)
-		if p.Total > 0 && start >= p.Total {
-			return used, true, nil
-		}
 		if !full && allKnown && start >= interestPageSize*4 {
-			// 增量保护：连续多页全旧即停。列表顺序不保证按时间，未翻到尾不算完整遍历。
+			// 增量保护：连续多页全旧即停。列表按标记时间倒序，新标记在最前。
 			return used, false, nil
 		}
 	}
