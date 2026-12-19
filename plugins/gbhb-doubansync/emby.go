@@ -217,6 +217,38 @@ func (c *hostClient) markPlayed(ctx context.Context, userID, itemID string) erro
 	return c.do(ctx, http.MethodPost, "/emby/Users/"+userID+"/PlayedItems/"+itemID, nil, nil)
 }
 
+// removeFavorite 取消收藏。
+func (c *hostClient) removeFavorite(ctx context.Context, userID, itemID string) error {
+	return c.do(ctx, http.MethodDelete, "/emby/Users/"+userID+"/FavoriteItems/"+itemID, nil, nil)
+}
+
+// favoriteItems 目标用户当前收藏的电影 + 剧集。
+func (c *hostClient) favoriteItems(ctx context.Context, userID string) ([]item, error) {
+	const pageSize = 500
+	var out []item
+	for start := 0; ; start += pageSize {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		q := url.Values{}
+		q.Set("Recursive", "true")
+		q.Set("IncludeItemTypes", "Movie,Series")
+		q.Set("Filters", "IsFavorite")
+		q.Set("Fields", "ProviderIds,ProductionYear")
+		q.Set("StartIndex", fmt.Sprint(start))
+		q.Set("Limit", fmt.Sprint(pageSize))
+		var page itemsPage
+		if err := c.get(ctx, "/emby/Users/"+userID+"/Items", q, &page); err != nil {
+			return nil, err
+		}
+		out = append(out, page.Items...)
+		if len(page.Items) < pageSize || len(page.Items) == 0 || (page.TotalRecordCount > 0 && len(out) >= page.TotalRecordCount) {
+			break
+		}
+	}
+	return out, nil
+}
+
 // addFavorite 收藏。
 func (c *hostClient) addFavorite(ctx context.Context, userID, itemID string) error {
 	return c.do(ctx, http.MethodPost, "/emby/Users/"+userID+"/FavoriteItems/"+itemID, nil, nil)
