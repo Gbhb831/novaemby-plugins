@@ -45,7 +45,7 @@ function render(d) {
   if (!cfg.cookie) missing.push('豆瓣 Cookie')
   if (!cfg.apiKey) missing.push('管理员 API 密钥')
   if (!cfg.hostUrl) missing.push('宿主地址')
-  let sub = `账号 ${d.embyUser || '—'} · 回写${d.reverseSync ? '开' : '关'}`
+  let sub = `账号 ${d.embyUser || '—'} · 回写${d.reverseSync ? '开' : '关'} · 取消联动${d.unlinkWish ? '开' : '关'}`
   if (s.uid) sub += ` · 豆瓣 UID ${s.uid}`
   sub += ` · 上次同步 ${fmtTime(s.lastSyncAt)} · 全量 ${fmtTime(s.lastFullAt)}`
   if (busy) sub += ' · 同步中…'
@@ -63,6 +63,7 @@ function render(d) {
     stat('豆瓣已看', s.done ?? 0, '→ 标记已看') +
     stat('未匹配', s.unmatched ?? 0, '可人工指定') +
     stat('已回写豆瓣', s.reversePushed ?? 0, s.reverseBaselined ? '基线已建立' : '首次同步建立基线') +
+    stat('取消收藏 / 取消想看', `${s.unfavOps ?? 0} / ${s.unwishOps ?? 0}`, d.unlinkWish ? (s.favBaseline ? '联动基线已建立' : '首次开启建基线') : '联动未开启') +
     stat('写收藏 / 标已看', `${s.favOps ?? 0} / ${s.playedOps ?? 0}`, '累计执行')
 
   for (const b of ['sync', 'full', 'test']) $(b).disabled = busy
