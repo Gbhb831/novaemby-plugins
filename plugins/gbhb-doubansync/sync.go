@@ -169,6 +169,18 @@ func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, 
 			seen[id] = true
 			a.mu.Lock()
 			known := a.markUnchanged(id, in)
+			// 旧版本可能把想看存成了未知状态（如 "mark"）：纠正为本次查询的状态，
+			// 匹配过的补写收藏，没匹配的重新走处理。
+			if m := a.st.Marks[id]; m != nil && in.Status != "do" {
+				if m.Status != in.Status {
+					m.Status = in.Status
+					if m.AppliedAt > 0 {
+						known = false // 状态变了就重新处理（已匹配的补写收藏/已看，未匹配的重试）
+					}
+				} else if m.ItemID == "" && !a.st.Ignored[id] {
+					known = false // 未匹配的每次重试（匹配离线，不耗豆瓣请求）
+				}
+			}
 			a.mu.Unlock()
 			if known {
 				continue
@@ -179,11 +191,12 @@ func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, 
 			}
 		}
 		start += len(p.Interests)
-		if !full && allKnown {
-			return used, true, nil // 增量：整页都是处理过的旧标记，后面更旧，停
-		}
 		if p.Total > 0 && start >= p.Total {
 			return used, true, nil
+		}
+		if !full && allKnown && start >= interestPageSize*4 {
+			// 增量保护：连续多页全旧即停。列表顺序不保证按时间，未翻到尾不算完整遍历。
+			return used, false, nil
 		}
 	}
 	return used, false, nil
