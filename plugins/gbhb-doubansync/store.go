@@ -52,6 +52,9 @@ type state struct {
 	Ignored          map[string]bool     `json:"ignored"`
 	ReverseBaselined bool                `json:"reverseBaselined"`
 	ForwardComplete  bool                `json:"forwardComplete"` // 两个列表都完整遍历过（全量收尾）
+	FavBaseline      map[string]bool     `json:"favBaseline"`     // 收藏基线（取消联动用；nil=未建立）
+	UnfavOps         int                 `json:"unfavOps"`        // 累计取消收藏次数
+	UnwishOps        int                 `json:"unwishOps"`       // 累计取消豆瓣想看次数
 	ReversePlayed    map[string]bool     `json:"reversePlayed"`   // 已看基线（Emby 条目 ID）
 	FavOps           int                 `json:"favOps"`
 	PlayedOps        int                 `json:"playedOps"`
