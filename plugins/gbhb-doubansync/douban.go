@@ -353,7 +353,12 @@ func (c *doubanClient) subjectImdb(ctx context.Context, id string) (string, erro
 
 // markStatus 回写豆瓣标记（status: wish / done）。
 func (c *doubanClient) markStatus(ctx context.Context, subjectID, status string) error {
-	path := "/api/v2/movie/" + subjectID + "/interests"
+	return c.markStatusKind(ctx, "movie", subjectID, status)
+}
+
+// markStatusKind 按类型（movie/tv）回写豆瓣标记。
+func (c *doubanClient) markStatusKind(ctx context.Context, kind, subjectID, status string) error {
+	path := "/api/v2/" + kind + "/" + subjectID + "/interests"
 	form := url.Values{}
 	form.Set("status", status)
 	b, err := c.do(ctx, http.MethodPost, c.frodoURL(http.MethodPost, path, nil), form, false)
@@ -366,6 +371,38 @@ func (c *doubanClient) markStatus(ctx context.Context, subjectID, status string)
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return fmt.Errorf("解析豆瓣回写返回失败：%w", err)
+	}
+	return frodoErr(r.Code, r.Msg)
+}
+
+// unmark 取消豆瓣标记。POST status=remove；剧集用 /tv/ 路径，电影用 /movie/。
+// 先按 movie 试，遇到剧集（重定向/签名错）自动改 tv 重试。幂等。
+func (c *doubanClient) unmark(ctx context.Context, subjectID string) error {
+	err := c.unmarkKind(ctx, "movie", subjectID)
+	if err == nil {
+		return nil
+	}
+	// 剧集会被豆瓣转到 /tv/，movie 路径报签名错/400；换 tv 重试
+	if strings.Contains(err.Error(), "996") || strings.Contains(err.Error(), "400") || strings.Contains(err.Error(), "tv") {
+		return c.unmarkKind(ctx, "tv", subjectID)
+	}
+	return err
+}
+
+func (c *doubanClient) unmarkKind(ctx context.Context, kind, subjectID string) error {
+	path := "/api/v2/" + kind + "/" + subjectID + "/interests"
+	form := url.Values{}
+	form.Set("status", "remove")
+	b, err := c.do(ctx, http.MethodPost, c.frodoURL(http.MethodPost, path, nil), form, false)
+	if err != nil {
+		return err
+	}
+	var r struct {
+		Code int    `json:"code"`
+		Msg  string `json:"msg"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return fmt.Errorf("解析豆瓣取消返回失败：%w", err)
 	}
 	return frodoErr(r.Code, r.Msg)
 }
