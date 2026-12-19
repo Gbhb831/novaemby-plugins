@@ -49,6 +49,7 @@ function render(d) {
   if (s.uid) sub += ` · 豆瓣 UID ${s.uid}`
   sub += ` · 上次同步 ${fmtTime(s.lastSyncAt)} · 全量 ${fmtTime(s.lastFullAt)}`
   if (busy) sub += ' · 同步中…'
+  else if (!s.forwardComplete) sub += ' · 首次全量进行中（列表大时分多次跑完）'
   $('sub').textContent = sub
 
   let err = ''
