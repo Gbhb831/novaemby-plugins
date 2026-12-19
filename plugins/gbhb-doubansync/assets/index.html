@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>豆瓣同步</title>
+<link rel="stylesheet" href="/doubansync/styles.css">
+</head>
+<body>
+<header class="head">
+  <div>
+    <h1>豆瓣同步</h1>
+    <p class="sub" id="sub">加载中…</p>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="sync">立即同步</button>
+    <button class="btn" id="full">全量对账</button>
+    <button class="btn" id="test">测试 Cookie</button>
+  </div>
+</header>
+
+<div id="err" class="err" hidden></div>
+<div id="ok" class="okbox" hidden></div>
+
+<section class="stats" id="stats"></section>
+
+<section class="panel">
+  <h2>未匹配 <span class="count" id="unCount"></span></h2>
+  <p class="hint">这些豆瓣条目在库里没找到对应影片。可以填 Emby 条目 ID 或 IMDb 号（tt…）人工指定，也可以忽略。条目 ID：在 NovaEmby 网页打开该影片，详情页地址里可见。</p>
+  <div id="unmatched"></div>
+</section>
+
+<details class="panel" id="igWrap" hidden>
+  <summary>已忽略 <span class="count" id="igCount"></span></summary>
+  <div id="ignored"></div>
+</details>
+
+<section class="panel">
+  <h2>最近动态</h2>
+  <div id="log"></div>
+</section>
+
+<p class="note">
+  规则：豆瓣想看 → 收藏，豆瓣已看 → 标记已看（剧集按季）；账号在 Emby 看完（达到宿主已看标准）→ 自动回写豆瓣已看。
+  首次运行只建立回写基线，历史已看不会一次性全标到豆瓣。匹配优先用条目自带的豆瓣 / IMDb ID，其次片名+年份。
+  同步只添加状态、不删除任何东西；在豆瓣取消标记不会取消 Emby 的收藏/已看。
+  豆瓣请求限速（默认 4 秒+抖动），被风控自动暂停 6 小时并在活动记录告警。
+</p>
+
+<script src="/doubansync/app.js"></script>
+</body>
+</html>

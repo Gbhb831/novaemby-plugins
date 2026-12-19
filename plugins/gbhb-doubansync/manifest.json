@@ -1,0 +1,107 @@
+{
+  "id": "gbhb-doubansync",
+  "name": "豆瓣同步",
+  "version": "0.1.0",
+  "protocol": 1,
+  "description": "双向同步豆瓣想看/已看：豆瓣想看 → Emby 收藏，豆瓣已看 → 标记已看；在 Emby 看完（达到宿主已看标准）自动回写豆瓣已看。按条目自带的豆瓣 / IMDb ID 精确匹配，片名+年份兜底，未匹配的可在线人工指定。低频请求、映射永久缓存、增量同步；被豆瓣风控时自动暂停并写活动记录。只改目标用户的收藏/已看状态，不删任何东西。",
+  "author": "Gbhb831",
+  "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+  "minServerVersion": "0.17.7",
+  "entry": {
+    "linux/amd64": "bin/gbhb-doubansync-linux-amd64",
+    "linux/arm64": "bin/gbhb-doubansync-linux-arm64"
+  },
+  "events": ["playback.stopped", "metadata.item_ready", "metadata.douban_banned"],
+  "routes": [
+    { "method": "GET", "path": "/doubansync", "auth": "admin" },
+    { "method": "GET", "path": "/doubansync/", "auth": "admin" },
+    { "method": "GET", "path": "/doubansync/app.js", "auth": "admin" },
+    { "method": "GET", "path": "/doubansync/styles.css", "auth": "admin" },
+    { "method": "GET", "path": "/doubansync/api/status", "auth": "admin" },
+    { "method": "POST", "path": "/doubansync/api/sync", "auth": "admin" },
+    { "method": "POST", "path": "/doubansync/api/test-cookie", "auth": "admin", "timeoutSec": 60 },
+    { "method": "POST", "path": "/doubansync/api/match", "auth": "admin", "timeoutSec": 60 },
+    { "method": "POST", "path": "/doubansync/api/ignore", "auth": "admin" },
+    { "method": "POST", "path": "/doubansync/api/restore", "auth": "admin" }
+  ],
+  "page": {
+    "title": "豆瓣同步",
+    "path": "/doubansync",
+    "icon": "refresh-cw"
+  },
+  "config": [
+    {
+      "key": "doubanCookie",
+      "type": "secret",
+      "label": "豆瓣 Cookie（dbcl2）",
+      "description": "电脑浏览器登录 movie.douban.com → F12 → Application/应用 → Cookies → 复制 dbcl2 的值粘贴到这里（只填值或整段 Cookie 都行）。用于读取你的想看/已看和回写标记，几个月过期后重填一次。",
+      "required": true,
+      "maxLength": 2000
+    },
+    {
+      "key": "apiKey",
+      "type": "secret",
+      "label": "管理员 API 密钥",
+      "description": "用于读取媒体库条目、给目标用户写收藏/已看状态。在 NovaEmby 控制台 → API 密钥里创建，需要管理员权限。",
+      "required": true
+    },
+    {
+      "key": "hostUrl",
+      "type": "string",
+      "label": "宿主地址",
+      "description": "插件访问宿主接口用的地址。容器用 host 网络时填 http://127.0.0.1:端口。",
+      "default": "http://127.0.0.1:8098",
+      "required": true,
+      "maxLength": 200
+    },
+    {
+      "key": "embyUser",
+      "type": "string",
+      "label": "同步到哪个账号",
+      "description": "豆瓣想看/已看同步到这个 Emby 账号（用户名或用户 ID），回写豆瓣也只认这个账号的观看。默认 gbhb。",
+      "default": "gbhb",
+      "required": true,
+      "maxLength": 100
+    },
+    {
+      "key": "reverseSync",
+      "type": "bool",
+      "label": "看完自动回写豆瓣已看",
+      "description": "开启后：这个账号在 Emby 看完一部（达到宿主已看标准），自动去豆瓣标已看。首次运行只建立基线，不会把历史已看一次性全标到豆瓣；之后新看完的才回写。",
+      "default": true
+    },
+    {
+      "key": "requestGapSeconds",
+      "type": "int",
+      "label": "豆瓣请求间隔（秒）",
+      "description": "两次豆瓣请求之间的最小间隔，另加随机抖动。豆瓣风控严，不建议低于 3 秒。",
+      "default": 4,
+      "min": 2,
+      "max": 60
+    },
+    {
+      "key": "doubanProxy",
+      "type": "string",
+      "label": "豆瓣专用代理（可选）",
+      "description": "默认直连豆瓣（国内站点，走海外代理反而容易触发风控）。只有直连不通时才填，例如 http://192.168.100.1:7890。",
+      "maxLength": 200
+    }
+  ],
+  "memoryLimitMb": 128,
+  "tasks": [
+    {
+      "key": "Sync",
+      "name": "增量同步豆瓣",
+      "description": "拉取豆瓣想看/已看的新标记并同步到 Emby；对账新看完的条目回写豆瓣。只处理上次以来的变化。",
+      "defaultEnabled": true,
+      "defaultTriggers": [{ "type": "interval", "intervalMinutes": 60, "maxRuntimeMinutes": 30 }]
+    },
+    {
+      "key": "Full",
+      "name": "全量对账豆瓣",
+      "description": "完整遍历豆瓣想看/已看列表，补齐增量漏掉的标记，清理已在豆瓣删除的标记记录，并全量对账回写。列表很大时耗时较长。",
+      "defaultEnabled": true,
+      "defaultTriggers": [{ "type": "daily", "time": "04:30", "maxRuntimeMinutes": 120 }]
+    }
+  ]
+}
