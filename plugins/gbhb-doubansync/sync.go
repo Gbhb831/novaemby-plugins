@@ -16,6 +16,7 @@ const (
 	interestPageSize = 50
 	maxPages         = 400 // 安全上限：2 万条标记
 	reverseCap       = 30  // 单次运行最多回写豆瓣的条数
+	fullPageBudget   = 150 // 全量模式单次运行的豆瓣请求预算（防风控，剩下的下次继续）
 )
 
 // runSync 一次同步。full = 全量对账。
@@ -52,18 +53,29 @@ func (a *app) runSync(ctx context.Context, h *sdk.Host, full bool) (string, erro
 	h.Info("开始同步豆瓣", "full", full, "libraryItems", len(items), "user", u.Name)
 
 	seen := map[string]bool{}
+	budget := fullPageBudget
+	if !full {
+		budget = maxPages * 2
+	}
+	complete := true
 	for _, status := range []string{"wish", "done"} {
-		if err := a.forwardStatus(ctx, h, dc, hc, idx, u.ID, status, full, seen); err != nil {
+		used, doneAll, err := a.forwardStatus(ctx, h, dc, hc, idx, u.ID, status, full, seen, budget)
+		budget -= used
+		if err != nil {
 			return "", a.fail(h, err)
 		}
+		if !doneAll {
+			complete = false
+		}
 	}
-	if full {
+	if full && complete {
 		a.mu.Lock()
 		for id := range a.st.Marks {
 			if !seen[id] && a.st.Marks[id].Action != "reverse" {
 				delete(a.st.Marks, id) // 豆瓣上已删除的标记：只清记录，不动 Emby 状态
 			}
 		}
+		a.st.ForwardComplete = true
 		a.mu.Unlock()
 	}
 	if cfg.Bool("reverseSync") {
@@ -129,22 +141,27 @@ func (a *app) markUnchanged(id string, in interest) bool {
 	return m.Status == in.Status && m.CreateTime == in.CreateTime && m.ItemID != ""
 }
 
-// forwardStatus 拉一个状态（wish/done）的列表并应用。
-func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, idx *libIndex, userID, status string, full bool, seen map[string]bool) error {
-	start := 0
+// forwardStatus 拉一个状态（wish/done）的列表并应用。返回消耗的豆瓣请求数和是否遍历完。
+// 注意：frodo 单页实际最多返 49 条（即使 count=50），不能用「不足 pageSize」判断末页。
+func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, hc *hostClient, idx *libIndex, userID, status string, full bool, seen map[string]bool, budget int) (int, bool, error) {
+	start, used := 0, 0
 	for page := 0; page < maxPages; page++ {
 		if err := ctx.Err(); err != nil {
-			return err
+			return used, false, err
+		}
+		if used >= budget {
+			return used, false, nil // 预算用完，下次继续
 		}
 		p, err := dc.interests(ctx, status, start, interestPageSize)
+		used++
 		if err != nil {
-			return err
+			return used, false, err
 		}
 		if page == 0 {
 			h.Debug("豆瓣列表首页", "status", status, "total", p.Total, "count", len(p.Interests))
 		}
 		if len(p.Interests) == 0 {
-			break
+			return used, true, nil
 		}
 		allKnown := true
 		for _, in := range p.Interests {
@@ -158,18 +175,18 @@ func (a *app) forwardStatus(ctx context.Context, h *sdk.Host, dc *doubanClient, 
 			}
 			allKnown = false
 			if err := a.processInterest(ctx, h, dc, hc, idx, userID, in); err != nil {
-				return err
+				return used, false, err
 			}
 		}
 		start += len(p.Interests)
 		if !full && allKnown {
-			break // 增量：整页都是处理过的旧标记，后面更旧，停
+			return used, true, nil // 增量：整页都是处理过的旧标记，后面更旧，停
 		}
-		if len(p.Interests) < interestPageSize || (p.Total > 0 && start >= p.Total) {
-			break
+		if p.Total > 0 && start >= p.Total {
+			return used, true, nil
 		}
 	}
-	return nil
+	return used, false, nil
 }
 
 // processInterest 处理一条豆瓣标记：补 IMDb 缓存 → 匹配 → 应用。
