@@ -268,7 +268,7 @@ func (a *app) handleStatus(h *sdk.Host, r *sdk.Request) *sdk.Response {
 		"lastSyncAt": a.st.LastSyncAt, "lastFullAt": a.st.LastFullAt, "lastError": a.st.LastError,
 		"bannedUntil": a.st.BannedUntil, "wish": wish, "done": done, "unmatched": unmatched,
 		"favOps": a.st.FavOps, "playedOps": a.st.PlayedOps, "reversePushed": a.st.ReversePushed,
-		"reverseBaselined": a.st.ReverseBaselined, "mappings": len(a.mp),
+		"reverseBaselined": a.st.ReverseBaselined, "forwardComplete": a.st.ForwardComplete, "mappings": len(a.mp),
 	}
 	a.mu.Unlock()
 	return sdk.JSON(http.StatusOK, map[string]any{
