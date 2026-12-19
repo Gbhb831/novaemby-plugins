@@ -272,12 +272,14 @@ func frodoErr(code int, msg string) error {
 	return fmt.Errorf("豆瓣接口错误 %d：%s", code, msg)
 }
 
-// interests 拉一页想看/已看（status: wish / done）。
-func (c *doubanClient) interests(ctx context.Context, status string, start, count int) (*interestsPage, error) {
+// interestsRaw 拉一页原始列表（status 可空），不做状态兜底，供诊断。
+func (c *doubanClient) interestsRaw(ctx context.Context, status string, start, count int) (*interestsPage, error) {
 	path := "/api/v2/user/" + c.ci.UID + "/interests"
 	q := url.Values{}
 	q.Set("type", "movie")
-	q.Set("status", status)
+	if status != "" {
+		q.Set("status", status)
+	}
 	q.Set("start", strconv.Itoa(start))
 	q.Set("count", strconv.Itoa(count))
 	b, err := c.do(ctx, http.MethodGet, c.frodoURL(http.MethodGet, path, q), nil, false)
@@ -291,14 +293,47 @@ func (c *doubanClient) interests(ctx context.Context, status string, start, coun
 	if err := frodoErr(p.Code, p.Msg); err != nil {
 		return nil, err
 	}
+	return &p, nil
+}
+
+// interests 拉一页标记列表。实测 frodo 忽略 status 参数，返回混合列表（按标记时间倒序），
+// 条目自带 status：done=已看、mark=想看、do=在看。这里统一归一化。
+func (c *doubanClient) interests(ctx context.Context, status string, start, count int) (*interestsPage, error) {
+	p, err := c.interestsRaw(ctx, "", start, count)
+	if err != nil {
+		return nil, err
+	}
 	for i := range p.Interests {
-		// 列表接口的 status 不可靠（实测想看列表返 "mark"、已看列表部分条目不带），
-		// 一律用本次查询的状态；只有明确的 do（在看）保留。
-		if p.Interests[i].Status != "do" {
-			p.Interests[i].Status = status
+		switch p.Interests[i].Status {
+		case "mark", "wish":
+			p.Interests[i].Status = "wish"
+		case "collect", "done":
+			p.Interests[i].Status = "done"
 		}
 	}
-	return &p, nil
+	return p, nil
+}
+
+// countInterests 遍历混合列表统计想看/已看数（测试 Cookie 用，最多 40 页保护）。
+func (c *doubanClient) countInterests(ctx context.Context) (wish, done int, err error) {
+	for start := 0; start < 40*interestPageSize; start += interestPageSize {
+		p, e := c.interests(ctx, "", start, interestPageSize)
+		if e != nil {
+			return 0, 0, e
+		}
+		if len(p.Interests) == 0 {
+			break
+		}
+		for _, in := range p.Interests {
+			switch in.Status {
+			case "wish":
+				wish++
+			case "done":
+				done++
+			}
+		}
+	}
+	return wish, done, nil
 }
 
 // subjectImdb 从豆瓣条目网页提取 IMDb 号；"" 表示该条目没有 IMDb 号。
