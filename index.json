@@ -3,6 +3,29 @@
   "name": "Gbhb831/novaemby-plugins 的插件",
   "plugins": [
     {
+      "id": "gbhb-doubansync",
+      "name": "豆瓣同步",
+      "description": "双向同步豆瓣想看/已看：豆瓣想看 → Emby 收藏，豆瓣已看 → 标记已看；在 Emby 看完（达到宿主已看标准）自动回写豆瓣已看。按条目自带的豆瓣 / IMDb ID 精确匹配，片名+年份兜底，未匹配的可在线人工指定。低频请求、映射永久缓存、增量同步；被豆瓣风控时自动暂停并写活动记录。只改目标用户的收藏/已看状态，不删任何东西。",
+      "author": "Gbhb831",
+      "homepage": "https://github.com/Gbhb831/novaemby-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-doubansync-v0.1.0/gbhb-doubansync-0.1.0.zip",
+          "sha256": "089b7064721d190e142d64bbfd3930948077ecbc29de33237ed45806215d90b4",
+          "size": 5238085,
+          "changelog": "# 0.1.0（2026-12-15）\n\n首个版本：豆瓣想看/已看 ↔ NovaEmby 双向同步。\n\n- 豆瓣 → Emby：想看 → 目标账号收藏；已看 → 标记已看（剧集按豆瓣标题里的季号精确到季）。\n- Emby → 豆瓣：目标账号看完（宿主已看标准，`playback.stopped` + `PlayedToCompletion`）即时回写豆瓣已看；定时对账兜底。首次运行只建立基线，历史已看不会一次性全标到豆瓣。\n- 匹配：条目自带豆瓣 ID \u003e IMDb 号（豆瓣条目页提取，永久缓存）\u003e 片名+年份（±1 年，去季号）。未匹配在线人工指定（Emby 条目 ID / IMDb 号 / TMDB ID）或忽略。\n- 新片入库（`metadata.item_ready`）自动补上之前未匹配的豆瓣标记。\n- 豆瓣接口：frodo（官方 App 同款签名）读列表/回写标记；网页接口取 IMDb 号和搜索建议。\n- 风控：请求间隔默认 4 秒+随机抖动；403/429/验证码页自动熔断 6 小时并写活动记录；宿主 `metadata.douban_banned` 事件同样触发暂停。\n- 计划任务：增量同步（每 60 分钟）、全量对账（每天 04:30）。\n- 看板页 `/doubansync`：状态统计、未匹配处理、已忽略恢复、最近动态、手动同步/测试 Cookie。\n- 只添加收藏/已看状态，不删除任何东西；在豆瓣取消标记不会取消 Emby 状态。",
+          "releasedAt": 1797641278
+        }
+      ]
+    },
+    {
       "id": "gbhb-epcheck",
       "name": "缺集检查",
       "description": "枚举媒体库里的剧集，按季检查集号断档、重复和起始集号异常，生成报告页面。只读：不修改媒体库、不动文件、不读宿主数据库。",
