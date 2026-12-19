@@ -51,7 +51,8 @@ type state struct {
 	Marks            map[string]*markRec `json:"marks"`
 	Ignored          map[string]bool     `json:"ignored"`
 	ReverseBaselined bool                `json:"reverseBaselined"`
-	ReversePlayed    map[string]bool     `json:"reversePlayed"` // 已看基线（Emby 条目 ID）
+	ForwardComplete  bool                `json:"forwardComplete"` // 两个列表都完整遍历过（全量收尾）
+	ReversePlayed    map[string]bool     `json:"reversePlayed"`   // 已看基线（Emby 条目 ID）
 	FavOps           int                 `json:"favOps"`
 	PlayedOps        int                 `json:"playedOps"`
 	ReversePushed    int                 `json:"reversePushed"`
