@@ -10,6 +10,20 @@
       "homepage": "https://github.com/Gbhb831/novaemby-plugins",
       "versions": [
         {
+          "version": "0.1.1",
+          "protocol": 1,
+          "minServerVersion": "0.17.7",
+          "platforms": [
+            "linux/amd64",
+            "linux/arm64"
+          ],
+          "url": "https://github.com/Gbhb831/novaemby-plugins/releases/download/gbhb-doubansync-v0.1.1/gbhb-doubansync-0.1.1.zip",
+          "sha256": "d5ec9ef72dfbe13ee2fb4b3c0f3805cadb6057945cad0f73bf8a5a4ba0d9d364",
+          "size": 5238343,
+          "changelog": "# 0.1.1（2026-12-19）\n\n- 豆瓣 Cookie 改为选填：管理员可以先配好其余项，Cookie 后补；未填时同步任务自动跳过、页面提示缺项。\n- 修复回写上限问题：单次最多回写 30 条时，超出的条目不再被基线吞掉，下次运行继续回写；回写失败的同样留待重试。\n- 风控判定去掉对页面正文 \"captcha\" 字样的宽泛匹配，只认 403/429、验证码跳转和「有异常请求」提示，避免误熔断。",
+          "releasedAt": 1797641608
+        },
+        {
           "version": "0.1.0",
           "protocol": 1,
           "minServerVersion": "0.17.7",
